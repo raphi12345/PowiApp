@@ -2,7 +2,7 @@
 <html lang="de">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no">
 <meta name="theme-color" content="#0d111a">
 <title>Mission Gesetz</title>
 <style>
@@ -10,11 +10,12 @@
   --bg:#0d111a; --panel:#2b313d; --panel2:#3a4150; --edge:#0b0d12; --text:#f3f5f8; --muted:#a9b2c2;
   --yellow:#ffd84a; --green:#3ddc6f; --red:#e5484d; --cyan:#5fd7ff; --paper:#f6f0dd;
 }
-*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+/* manipulation: Scrollen ja, Doppeltipp-Zoom nein (touch-action wird nicht vererbt, darum für alle Elemente) */
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 html,body{margin:0;height:100%;overflow:hidden;background:var(--bg);color:var(--text);
   font-family:"Trebuchet MS","Segoe UI",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none}
 button{font:inherit;color:inherit;cursor:pointer}
-#cv{position:fixed;inset:0;width:100%;height:100%;display:block}
+#cv{position:fixed;inset:0;width:100%;height:100%;display:block;touch-action:none}
 .hidden{display:none!important}
 
 /* ---------- HUD ---------- */
@@ -182,7 +183,7 @@ button{font:inherit;color:inherit;cursor:pointer}
 .colors{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .colors button{width:38px;height:38px;border-radius:50%;border:3px solid var(--edge)}
 .colors button.on{outline:3px solid #fff;outline-offset:2px}
-.nameIn{background:#151922;border:3px solid var(--edge);border-radius:8px;color:#fff;padding:8px 10px;font:inherit;font-weight:700;width:170px}
+.nameIn{background:#151922;border:3px solid var(--edge);border-radius:8px;color:#fff;padding:8px 10px;font:inherit;font-weight:700;width:170px;font-size:16px}
 .levels{display:grid;gap:8px}
 .lv{display:flex;align-items:center;gap:12px;background:#222834;border:3px solid var(--edge);border-radius:10px;padding:10px 12px;text-align:left;width:100%}
 .lv .n{flex:none;width:40px;height:40px;border-radius:50%;background:#2f6fd6;display:flex;align-items:center;justify-content:center;font-weight:900;font-size:18px;border:3px solid var(--edge)}
@@ -190,12 +191,14 @@ button{font:inherit;color:inherit;cursor:pointer}
 .lv.lock{opacity:.45}
 .lv b{display:block;font-size:15.5px}.lv small{color:var(--muted);font-size:13px}
 .lv .chk{margin-left:auto;font-size:20px}
+.lv.branch{margin-left:22px;width:calc(100% - 22px);border-style:dashed}
+.fork{font-size:12.5px;font-weight:800;color:#ffd84a;padding:4px 2px 0;text-align:left}
 .bigtitle{font-size:clamp(36px,10vw,72px);font-weight:900;letter-spacing:.05em;text-align:center;margin:16px 0 4px}
 .win{color:var(--cyan);text-shadow:0 0 22px rgba(95,215,255,.6)}
 .lvlno{color:var(--yellow);font-weight:900;letter-spacing:.3em;margin-top:22px;font-size:15px}
 #crewcv{width:min(520px,100%);height:150px;display:block;margin:8px auto}
 .track{display:flex;gap:4px;margin:14px 0 4px;width:100%}
-.track div{flex:1;text-align:center;font-size:10.5px;color:var(--muted);font-weight:700}
+.track div{flex:1;min-width:0;overflow-wrap:anywhere;text-align:center;font-size:10px;color:var(--muted);font-weight:700}
 .track div i{display:block;height:8px;border-radius:4px;background:#3a4150;margin-bottom:5px;border:2px solid var(--edge)}
 .track div.d i{background:var(--green)}.track div.c i{background:var(--yellow)}.track div.c{color:#fff}
 .recap{margin:0;padding-left:20px;line-height:1.5;font-size:15px}
@@ -272,7 +275,6 @@ const HC={black:"#1d1a19",brown:"#5a3a22",blond:"#e2c065",grey:"#b9b9b9",red:"#a
 const LOOK=(body,skin,hair,style,extra={})=>({body,skin:SK[skin],hair:HC[hair],style,tie:"#c0392b",...extra});
 
 /* ---------- Level-Daten ---------- */
-const STEPS=["Ministerium","Bundesrat I","Bundestag: Ausschuss","Bundestag: Beschluss","Bundesrat II + VA","Ausfertigung"];
 const LAW="Recht-auf-Reparatur-Gesetz";
 const LAWDOC={
   full:"Gesetz über ein Recht auf Reparatur von Elektrogeräten",
@@ -287,135 +289,194 @@ const LAWDOC={
   note:"Ausgedacht für dieses Spiel – angelehnt an echte Debatten über ein „Recht auf Reparatur“ in Deutschland und der EU."
 };
 
+/* Level-Aufbau nach dem Schaubild „Gesetzgebungsverfahren (Deutschland)“:
+   1 Initiative → 2 Bundestag → 3 Bundesrat (Weiche) → 4 Vermittlungsausschuss → 5 Bundestag erneut
+   → 6a Bundesrat: Einspruch? → 7 Bundestag überstimmt → 8 Bundesregierung / Bundespräsident / Verkündung
+   → 6b Bundesrat: Zustimmung? (Variante Zustimmungsgesetz) → 8 */
+const KOMPROMISS="Ersatzteile weiterhin 7 Jahre – aber 2 Jahre Übergangsfrist und Ausnahmen für Kleinstbetriebe";
 const LEVELS=[
 /* ------------------------------------------------ 1 */
-{title:"Im Ministerium",sub:"Referentenentwurf & Kabinettsbeschluss",art:"Art. 76 I GG",
- intro:`Das Bundesministerium schreibt am ${LAW}: Hersteller sollen Ersatzteile anbieten, damit Handys, Waschmaschinen & Co. repariert statt weggeworfen werden. Bring den Entwurf durch das Haus bis ins Kabinett!`,
- recap:["Fast alle Gesetze beginnen als <b>Referentenentwurf</b> in einem Bundesministerium.","Verbände und Länder dürfen dazu Stellung nehmen (<b>Verbändebeteiligung</b>).","Andere Ministerien zeichnen mit (<b>Ressortabstimmung</b>), das Justizministerium macht die <b>Rechtsprüfung</b>, der Normenkontrollrat prüft die Kosten.","Das <b>Kabinett</b> beschließt den Entwurf – jetzt ist es ein Regierungsentwurf. Der geht zuerst an den <b>Bundesrat</b> (Art. 76 II)."],
+{id:"1",num:"1",short:"Initiative",title:"Gesetzesinitiative",sub:"Regierungsentwurf & Stellungnahme des Bundesrats",art:"Art. 76 GG",next:"2",
+ intro:`Wer darf ein Gesetz vorschlagen? Bundesregierung, Bundesrat oder Abgeordnete aus dem Bundestag. Unser ${LAW} kommt von der Bundesregierung: Bring den Entwurf durch Ministerium und Kabinett – und hol die Stellungnahme des Bundesrats ein, denn Regierungsentwürfe müssen zuerst dorthin (Art. 76 II).`,
+ recap:["Das Recht, Gesetze vorzuschlagen (<b>Gesetzesinitiative</b>), haben <b>Bundesregierung, Bundesrat und Abgeordnete</b> (eine Fraktion oder 5 % der Mitglieder des Bundestags) – Art. 76 I.","Ein <b>Regierungsentwurf</b> entsteht im Ministerium (Referentenentwurf, Ressortabstimmung) und wird vom <b>Kabinett</b> beschlossen.","Er geht zuerst an den <b>Bundesrat</b>, der in der Regel binnen <b>6 Wochen</b> Stellung nimmt (Art. 76 II). Die Regierung antwortet mit einer <b>Gegenäußerung</b>.","Ein Entwurf des <b>Bundesrats</b> geht umgekehrt über die <b>Bundesregierung</b> an den Bundestag (Art. 76 III). Entwürfe von <b>Abgeordneten</b> gehen direkt in den Bundestag."],
  rooms:[
-  {id:"archiv",name:"Archiv",c:0,r:0,floor:"#8f7a5c",pat:"wood",deco:["shelves"]},
-  {id:"referat",name:"Referat Verbraucherschutz",c:1,r:0,floor:"#5f7e9c",pat:"carpet",deco:["desks"]},
-  {id:"kopier",name:"Kopierraum",c:2,r:0,floor:"#9aa3ad",pat:"tile",deco:["printers"]},
-  {id:"kantine",name:"Kantine",c:0,r:1,floor:"#c8b07a",pat:"tile",deco:["round"]},
+  {id:"archiv",name:"Ministerium: Archiv",c:0,r:0,floor:"#8f7a5c",pat:"wood",deco:["shelves"]},
+  {id:"referat",name:"Ministerium: Referat",c:1,r:0,floor:"#5f7e9c",pat:"carpet",deco:["desks"]},
+  {id:"kabinett",name:"Kabinettssaal",c:2,r:0,floor:"#7b4a3a",pat:"carpet",deco:["oval"]},
+  {id:"laender",name:"Bundesrat: Länderbüro",c:0,r:1,floor:"#5d7d68",pat:"carpet",deco:["desks"]},
   {id:"foyer",name:"Foyer",c:1,r:1,floor:"#b9b2a5",pat:"marble",deco:["rug","plants"]},
-  {id:"kabinett",name:"Kabinettssaal",c:2,r:1,floor:"#7b4a3a",pat:"carpet",deco:["oval"]}],
- links:[["archiv","referat"],["referat","kopier"],["referat","foyer"],["kantine","foyer"],["foyer","kabinett"],["kopier","kabinett"],["archiv","kantine"]],
+  {id:"brplenum",name:"Bundesrat: Plenarsaal",c:2,r:1,floor:"#b49f78",pat:"wood",deco:["plenum"],w:540,h:380}],
+ links:[["archiv","referat"],["referat","kabinett"],["referat","foyer"],["laender","foyer"],["foyer","brplenum"],["archiv","laender"],["kabinett","brplenum"]],
  spawn:"foyer",
  st:[
   {id:"scan",room:"foyer",x:.2,y:.1,type:"scanner"},
+  {id:"tafel",room:"foyer",x:.8,y:.1,type:"board"},
   {id:"vorblatt",room:"archiv",x:.82,y:.5,type:"cabinet"},
   {id:"pc",room:"referat",x:.5,y:.1,type:"terminal"},
-  {id:"druck",room:"kopier",x:.5,y:.1,type:"printer"},
-  {id:"yilmaz",room:"kantine",x:.5,y:.22,npc:{name:"Frau Yılmaz",role:"Verbraucherzentrale",look:LOOK("#2aa198",2,"black","long")}},
-  {id:"brandt",room:"foyer",wander:["kantine","foyer","referat"],npc:{name:"Herr Brandt",role:"Verband der Gerätehersteller",look:LOOK("#4b4f58",0,"grey","short",{glasses:true})}},
+  {id:"yilmaz",room:"foyer",x:.5,y:.22,npc:{name:"Frau Yılmaz",role:"Verbraucherzentrale",look:LOOK("#2aa198",2,"black","long")}},
+  {id:"brandt",room:"referat",wander:["archiv","referat","foyer"],npc:{name:"Herr Brandt",role:"Verband der Gerätehersteller",look:LOOK("#4b4f58",0,"grey","short",{glasses:true})}},
   {id:"nowak",room:"referat",x:.22,y:.36,npc:{name:"Herr Nowak",role:"Finanzministerium",look:LOOK("#6c4bb3",1,"brown","short")}},
   {id:"berger",room:"archiv",x:.28,y:.62,npc:{name:"Frau Berger",role:"Justizministerium – Rechtsprüfung",look:LOOK("#b03a5b",0,"red","bun",{glasses:true})}},
-  {id:"haas",room:"kopier",wander:["kopier","referat","archiv"],npc:{name:"Dr. Haas",role:"Nationaler Normenkontrollrat",look:LOOK("#3f7d3a",3,"black","bald")}},
-  {id:"kanzlerin",room:"kabinett",x:.5,y:.2,npc:{name:"Die Bundeskanzlerin",role:"Leitung der Kabinettssitzung",look:LOOK("#1f3b73",0,"blond","bun")}}],
+  {id:"kanzlerin",room:"kabinett",x:.5,y:.2,npc:{name:"Die Bundeskanzlerin",role:"Leitung der Kabinettssitzung",look:LOOK("#1f3b73",0,"blond","bun")}},
+  {id:"huber",room:"laender",x:.5,y:.26,npc:{name:"Herr Huber",role:"Bayern (Bundesrat)",look:LOOK("#2c5aa0",1,"brown","short",{glasses:true})}},
+  {id:"stempel",room:"brplenum",x:.84,y:.12,type:"stampdesk"}],
  tasks:[
   {id:"t1",name:"Hausausweis scannen",steps:[{st:"scan",g:"swipe"}]},
-  {id:"t2",name:"Vorblatt des Entwurfs prüfen",steps:[{st:"vorblatt",g:"sort",d:{title:"Vorblatt prüfen",sub:"Jeder Gesetzentwurf hat ein „Vorblatt“ mit festen Abschnitten. Was gehört hinein?",bins:["✅ Gehört rein","🗑️ Gehört nicht rein"],
+  {id:"t2",name:"Wer darf Gesetze vorschlagen?",steps:[{st:"tafel",g:"wires",d:{title:"Gesetzesinitiative (Art. 76)",sub:"Verbinde: Wer schlägt vor – und welchen Weg nimmt der Entwurf?",
+    left:["Bundesregierung","Bundesrat","Fraktion oder 5 % der Abgeordneten","Bürgerinnen und Bürger"],
+    right:["zuerst zum Bundesrat (Art. 76 II)","über die Bundesregierung (Art. 76 III)","direkt in den Bundestag","kein Initiativrecht – nur Petitionen"],
+    why:"Genau wie im Schaubild: Drei Organe dürfen Gesetze vorschlagen. Volksbegehren für Bundesgesetze gibt es im Grundgesetz nicht."}}]},
+  {id:"t3",name:"Vorblatt des Entwurfs prüfen",steps:[{st:"vorblatt",g:"sort",d:{title:"Vorblatt prüfen",sub:"Jeder Gesetzentwurf hat ein „Vorblatt“ mit festen Abschnitten. Was gehört hinein?",bins:["✅ Gehört rein","🗑️ Gehört nicht rein"],
     items:[["A. Problem und Ziel",0],["Werbung für einen Handyhersteller",1,"Ein Gesetzentwurf ist neutral – Werbung hat darin nichts verloren."],["B. Lösung",0],["Lieblingsrezept der Ministerin",1],["C. Alternativen",0,"Ja! Das Ministerium muss zeigen, welche anderen Wege es gäbe."],["E. Erfüllungsaufwand (Kosten für Bürger, Wirtschaft, Verwaltung)",0],["Ein Wahlkampf-Slogan",1]]}}]},
-  {id:"t3",name:"Entwurf ausdrucken",ordered:true,steps:[
-    {st:"pc",g:"transfer",d:{mode:"down",title:"Referentenentwurf herunterladen",from:"Server",to:"USB-Stick",file:"📄"}},
-    {st:"druck",g:"transfer",d:{mode:"up",title:"Entwurf drucken",from:"USB-Stick",to:"Drucker",file:"📄"}}]},
   {id:"t4",name:"Verbände anhören",steps:[
-    {st:"yilmaz",g:"talk",say:"Gut, dass das Ministerium uns fragt! Bei der <b>Verbändebeteiligung</b> dürfen Verbände und Länder zum Referentenentwurf Stellung nehmen. Unsere Forderung: Ersatzteile müssen mindestens 7 Jahre lang lieferbar sein!"},
+    {st:"yilmaz",g:"talk",say:"Gut, dass das Ministerium uns fragt! Bei der <b>Verbändebeteiligung</b> dürfen Verbände zum Referentenentwurf Stellung nehmen. Unsere Forderung: Ersatzteile müssen mindestens 7 Jahre lang lieferbar sein!"},
     {st:"brandt",g:"talk",say:"Ersatzteile jahrelang lagern? Das kostet uns viel Geld! Wir schicken eine kritische Stellungnahme. Das Ministerium muss am Ende alle Argumente abwägen – so funktioniert Demokratie."}]},
   {id:"t5",name:"Mitzeichnungen sammeln",steps:[
-    {st:"nowak",g:"sign",say:"Ressortabstimmung? Klar. Wir im Finanzministerium schauen, ob das Gesetz den Bundeshaushalt belastet. Steht im Vorblatt unter D – passt. Ich zeichne mit!",d:{doc:"Referentenentwurf – Mitzeichnung",who:"BMF, Herr Nowak"}},
-    {st:"berger",g:"sign",say:"Wir im Justizministerium prüfen jeden Entwurf auf <b>Verfassungsmäßigkeit</b> und <b>Rechtsförmlichkeit</b> – also ob er sauber formuliert ist. Vorher eine Prüfungsfrage an dich:",
-     d:{doc:"Rechtsprüfung bestanden",who:"BMJV, Frau Berger",quiz:{q:"Wer darf einen Gesetzentwurf in den Bundestag einbringen?",a:["Bundesregierung, Bundesrat und Abgeordnete aus der Mitte des Bundestags","Jede Bürgerin und jeder Bürger direkt","Nur der Bundespräsident","Nur die Landtage"],ok:0,
-      why:"Richtig! Das Initiativrecht haben nach Art. 76 I GG die Bundesregierung, der Bundesrat und der Bundestag selbst („aus der Mitte“: eine Fraktion oder 5 % der Abgeordneten)."}}},
-    {st:"haas",g:"sign",say:"Ich bin vom <b>Nationalen Normenkontrollrat</b>. Wir prüfen, wie viel Bürokratie und Kosten ein Gesetz für Bürger, Wirtschaft und Verwaltung verursacht. Euer Erfüllungsaufwand ist sauber berechnet!",d:{doc:"Stellungnahme des Normenkontrollrats",who:"NKR, Dr. Haas"}}]},
-  {id:"t6",name:"Kabinettsbeschluss",needs:["t2","t3","t5"],steps:[
-    {st:"kanzlerin",g:"quiz",say:"Willkommen im Kabinett. Alle Ministerien haben mitgezeichnet – das Kabinett beschließt den Entwurf einstimmig. Ab jetzt ist es ein <b>Regierungsentwurf</b>.",
+    {st:"nowak",g:"sign",say:"Ressortabstimmung? Klar. Wir im Finanzministerium schauen, ob das Gesetz den Bundeshaushalt belastet. Passt – ich zeichne mit!",d:{doc:"Referentenentwurf – Mitzeichnung",who:"BMF, Herr Nowak"}},
+    {st:"berger",g:"sign",say:"Wir im Justizministerium machen die <b>Rechtsprüfung</b>. Vorher eine Frage an dich:",
+     d:{doc:"Rechtsprüfung bestanden",who:"BMJV, Frau Berger",quiz:{q:"Was prüft das Justizministerium bei der Rechtsprüfung?",a:["Ob der Entwurf mit dem Grundgesetz vereinbar und sauber formuliert ist","Ob das Gesetz in Umfragen beliebt ist","Ob der Bundesrat zustimmen wird","Wie viele Seiten der Entwurf hat"],ok:0,
+      why:"Richtig! Verfassungsmäßigkeit und Rechtsförmlichkeit – damit das Gesetz später nicht vor dem Bundesverfassungsgericht scheitert."}}}]},
+  {id:"t6",name:"Kabinettsbeschluss",needs:["t3","t5"],steps:[
+    {st:"kanzlerin",g:"quiz",say:"Willkommen im Kabinett. Alle Ministerien haben mitgezeichnet – das Kabinett beschließt den Entwurf. Ab jetzt ist es ein <b>Regierungsentwurf</b>.",
      d:{q:"Wohin muss ein Regierungsentwurf jetzt zuerst?",a:["Direkt in den Bundestag","Zum Bundesrat","Zum Bundespräsidenten","In den Vermittlungsausschuss"],ok:1,
-      wrong:{0:"Fast! Aber Regierungsentwürfe müssen zuerst dem Bundesrat vorgelegt werden (Art. 76 II).",2:"Der Bundespräsident kommt ganz am Ende.",3:"Den Vermittlungsausschuss gibt es erst nach dem Beschluss des Bundestags – und nur bei Streit."},
-      why:"Genau: Regierungsentwürfe gehen zuerst zum Bundesrat. Er darf in der Regel 6 Wochen lang Stellung nehmen (Art. 76 II) – der „erste Durchgang“."}}]}]},
+      wrong:{0:"Fast! Aber Regierungsentwürfe müssen zuerst dem Bundesrat vorgelegt werden (Art. 76 II).",2:"Der Bundespräsident kommt ganz am Ende.",3:"Den Vermittlungsausschuss gibt es erst nach dem Beschluss des Bundestags."},
+      why:"Genau: Regierungsentwürfe gehen zuerst zum Bundesrat (Art. 76 II) – im Schaubild der Pfeil von der Bundesregierung zum Bundesrat."}}]},
+  {id:"t7",name:"Stellungnahme des Bundesrats",needs:["t6"],ordered:true,steps:[
+    {st:"huber",g:"quiz",say:"Grüß Gott! Der Regierungsentwurf ist bei uns im Bundesrat angekommen. Die Länder schauen ihn sich genau an. Sag mal:",d:{q:"Wie viel Zeit hat der Bundesrat normalerweise für seine Stellungnahme?",a:["3 Tage","6 Wochen","1 Jahr","Unbegrenzt"],ok:1,
+      why:"Richtig – in der Regel 6 Wochen (Art. 76 II). Die Stellungnahme ist nur eine Empfehlung."}},
+    {st:"stempel",g:"stamp",d:{title:"Stellungnahme beschließen",sub:"Der Bundesrat beschließt seine Stellungnahme zum Regierungsentwurf. Stemple alle Seiten!",doc:"Stellungnahme des Bundesrates",mark:"BESCHLOSSEN",n:3}}]},
+  {id:"t8",name:"Gegenäußerung & Zuleitung an den Bundestag",needs:["t7"],steps:[{st:"pc",g:"transfer",d:{mode:"up",title:"Zuleitung an den Bundestag",sub:"Die Bundesregierung schreibt eine Gegenäußerung zur Stellungnahme und schickt alles an den Bundestag.",from:"Bundesregierung",to:"Bundestag",file:"📄"}}]}]},
 /* ------------------------------------------------ 2 */
-{title:"Bundesrat – erster Durchgang",sub:"Stellungnahme der Länder",art:"Art. 76 II GG",
- intro:"Der Regierungsentwurf ist im Bundesrat angekommen. Hier wirken die 16 Länder mit. Sammle ihre Stellungnahmen ein und sorge dafür, dass der Bundesrat seine Stellungnahme beschließt.",
- recap:["Im Bundesrat sitzen <b>Mitglieder der Landesregierungen</b> – sie werden nicht direkt gewählt.","Der Bundesrat hat <b>69 Stimmen</b>. Jedes Land hat je nach Einwohnerzahl 3 bis 6 Stimmen und muss sie <b>einheitlich</b> abgeben.","Zu Regierungsentwürfen gibt er in der Regel binnen <b>6 Wochen</b> eine <b>Stellungnahme</b> ab – sie ist nur eine Empfehlung.","Die Bundesregierung antwortet mit einer <b>Gegenäußerung</b> und leitet alles dem <b>Bundestag</b> zu."],
+{id:"2",num:"2",short:"Bundestag",title:"Bundestag – 1., 2. und 3. Beratung",sub:"Lesungen, Ausschuss & Gesetzesbeschluss",art:"Art. 77 I, 42 II GG",next:"3",
+ intro:"Der Entwurf ist im Bundestag! In der 1. Lesung wird er vorgestellt und an den Fachausschuss überwiesen. Dort wird er genau geprüft. In der 2. und 3. Lesung wird abgestimmt – organisiere die Mehrheit!",
+ recap:["In der <b>1. Lesung</b> wird der Entwurf vorgestellt und an einen oder mehrere <b>Ausschüsse</b> überwiesen.","Im Ausschuss passiert die Detailarbeit – oft mit einer <b>öffentlichen Anhörung</b>. Am Ende steht eine <b>Beschlussempfehlung mit Bericht</b>.","In der <b>2. Lesung</b> wird über einzelne Paragrafen und Änderungsanträge abgestimmt, in der <b>3. Lesung</b> über das ganze Gesetz.","Nötig ist die <b>Mehrheit der abgegebenen Stimmen</b> (Art. 42 II). Abgeordnete sind <b>nur ihrem Gewissen</b> unterworfen (Art. 38 I).","Der beschlossene Gesetzesbeschluss geht an den <b>Bundesrat</b> (Art. 77 I)."],
+ rooms:[
+  {id:"fraktion",name:"Fraktionssaal",c:0,r:0,floor:"#6a5a88",pat:"carpet",deco:["desks"]},
+  {id:"plenum",name:"Plenarsaal des Bundestags",c:1,r:0,floor:"#4b6fa8",pat:"carpet",deco:["plenum"],w:540,h:380},
+  {id:"ausschuss",name:"Ausschusssaal",c:2,r:0,floor:"#6f5649",pat:"carpet",deco:["oval"]},
+  {id:"cafe",name:"Cafeteria",c:0,r:1,floor:"#c7ae78",pat:"tile",deco:["round"]},
+  {id:"halle",name:"Eingangshalle",c:1,r:1,floor:"#bdb6a8",pat:"marble",deco:["rug","plants"]},
+  {id:"biblio",name:"Bibliothek",c:2,r:1,floor:"#8c6f4f",pat:"wood",deco:["shelves"]}],
+ links:[["fraktion","plenum"],["plenum","ausschuss"],["plenum","halle"],["cafe","halle"],["halle","biblio"],["fraktion","cafe"],["ausschuss","biblio"]],
+ spawn:"halle",
+ st:[
+  {id:"pult",room:"plenum",x:.3,y:.13,type:"podium"},
+  {id:"glocke",room:"plenum",x:.7,y:.14,type:"vote"},
+  {id:"lehmann",room:"ausschuss",x:.18,y:.24,npc:{name:"Prof. Lehmann",role:"Sachverständige (Universität)",look:LOOK("#7a3f99",1,"grey","long",{glasses:true})}},
+  {id:"kaya",room:"cafe",wander:["cafe","halle","plenum"],npc:{name:"Meisterin Kaya",role:"Sachverständige (Handwerk)",look:LOOK("#d1a02a",2,"black","bun")}},
+  {id:"vogel",room:"fraktion",wander:["fraktion","plenum","ausschuss"],npc:{name:"Abg. Vogel",role:"Berichterstatter",look:LOOK("#2f62c9",0,"brown","short")}},
+  {id:"kuehn",room:"biblio",x:.3,y:.66,npc:{name:"Abg. Kühn",role:"Berichterstatterin",look:LOOK("#c23b3b",4,"red","long")}},
+  {id:"stempel",room:"ausschuss",x:.5,y:.12,type:"stampdesk"},
+  {id:"krueger",room:"cafe",x:.5,y:.22,npc:{name:"Abg. Krüger",role:"noch unentschlossen",look:LOOK("#7d8a2e",0,"blond","short")}},
+  {id:"demir",room:"biblio",wander:["biblio","halle","cafe"],npc:{name:"Abg. Demir",role:"noch unentschlossen",look:LOOK("#2b8fbf",2,"black","short",{glasses:true})}},
+  {id:"lange",room:"fraktion",x:.5,y:.24,npc:{name:"Abg. Lange",role:"noch unentschlossen",look:LOOK("#b0558f",4,"brown","bun")}}],
+ tasks:[
+  {id:"t1",name:"Rede in der 1. Lesung",steps:[{st:"pult",g:"order",d:{title:"Rede: Wie geht es weiter?",sub:"Erkläre dem Plenum den Weg im Bundestag. Tippe die Schritte in der richtigen Reihenfolge an.",
+    items:["1. Lesung (Aussprache)","Überweisung an den Ausschuss","Ausschussberatung & Anhörung","Beschlussempfehlung des Ausschusses","2. Lesung (Einzelberatung, Änderungsanträge)","3. Lesung & Schlussabstimmung"],
+    why:"Perfekt erklärt! Das Plenum überweist den Entwurf an den Ausschuss."}}]},
+  {id:"t2",name:"Sachverständige anhören",steps:[
+    {st:"lehmann",g:"talk",say:"Bei der <b>öffentlichen Anhörung</b> befragen die Abgeordneten Expertinnen und Experten. Meine Forschung zeigt: Reparieren spart Rohstoffe und reduziert Elektroschrott deutlich."},
+    {st:"kaya",g:"talk",say:"Ich bin Elektromeisterin. Für uns ist wichtig: Wir brauchen <b>Ersatzteile und Reparaturanleitungen</b> zu fairen Preisen – sonst nützt das schönste Gesetz nichts!"}]},
+  {id:"t3",name:"Berichterstatter finden",steps:[
+    {st:"vogel",g:"sign",say:"Ah, da bist du ja! Ich bin Berichterstatter meiner Fraktion für das Reparaturgesetz. Ich unterschreibe den Bericht.",d:{doc:"Bericht des Ausschusses",who:"Abg. Vogel"}},
+    {st:"kuehn",g:"sign",say:"Jede Fraktion stellt eine Berichterstatterin oder einen Berichterstatter. Für meine Fraktion bin ich das. Kurze Frage noch:",
+     d:{doc:"Bericht des Ausschusses",who:"Abg. Kühn",quiz:{q:"Was beschließt der Ausschuss am Ende seiner Beratungen?",a:["Das fertige Gesetz","Eine Beschlussempfehlung mit Bericht für das Plenum","Die Zustimmung des Bundesrats","Den Bundeshaushalt"],ok:1,
+      why:"Genau – der Ausschuss beschließt nichts Endgültiges. Er empfiehlt dem Plenum, wie es abstimmen soll."}}}]},
+  {id:"t4",name:"Beschlussempfehlung beschließen",needs:["t1","t2","t3"],steps:[{st:"stempel",g:"stamp",d:{title:"Beschlussempfehlung",sub:"Die Mehrheit im Ausschuss stimmt zu. Stemple alle Seiten der Beschlussempfehlung!",doc:"Beschlussempfehlung und Bericht",mark:"BESCHLOSSEN",n:4}}]},
+  {id:"t5",name:"Unentschlossene überzeugen",steps:[
+    {st:"krueger",g:"quiz",say:"Ich bin noch unsicher … und den Ablauf hab ich auch vergessen. Hilf mir mal:",d:{q:"In welcher Lesung wird über Änderungsanträge zu einzelnen Paragrafen abgestimmt?",a:["1. Lesung","2. Lesung","3. Lesung","Im Bundesrat"],ok:1,
+      wrong:{0:"In der 1. Lesung gibt es nur eine allgemeine Aussprache.",2:"In der 3. Lesung wird über das ganze Gesetz abgestimmt.",3:"Der Bundesrat kann keine Änderungsanträge im Bundestag stellen."},why:"Richtig – die 2. Lesung ist die Einzelberatung. Danke, jetzt bin ich überzeugt!"}},
+    {st:"demir",g:"quiz",say:"Ich will nicht, dass das Gesetz knapp scheitert. Wie viele Stimmen brauchen wir eigentlich?",d:{q:"Welche Mehrheit braucht ein normales Gesetz in der Schlussabstimmung?",a:["Zwei Drittel aller Mitglieder (420)","Die Mehrheit der Mitglieder (316)","Die Mehrheit der abgegebenen Stimmen","Alle 630 Abgeordneten"],ok:2,
+      wrong:{0:"Zwei Drittel braucht man für Grundgesetzänderungen (Art. 79 II).",1:"Die „Kanzlermehrheit“ braucht man z. B. für die Kanzlerwahl – nicht für normale Gesetze.",3:"Einstimmigkeit ist nicht nötig – das wäre auch kaum zu schaffen."},why:"Genau: einfache Mehrheit der abgegebenen Stimmen (Art. 42 II). Mehr Ja als Nein reicht. Ich bin dabei!"}},
+    {st:"lange",g:"quiz",say:"Meine Fraktion will, dass ich zustimme. Aber ich habe Bedenken …",d:{q:"Muss Abg. Lange so abstimmen, wie die Fraktion es will?",a:["Ja, das schreibt das Grundgesetz vor","Nein – Abgeordnete sind nur ihrem Gewissen unterworfen","Ja, sonst verliert sie sofort ihr Mandat","Nur, wenn der Bundespräsident es anordnet"],ok:1,
+      wrong:{0:"Nein, im Grundgesetz steht das Gegenteil (Art. 38 I).",2:"Das Mandat kann man deswegen nicht verlieren.",3:"Der Bundespräsident hat Abgeordneten nichts anzuordnen."},
+      why:"Richtig (Art. 38 I). Fraktionen erwarten oft Geschlossenheit („Fraktionsdisziplin“), aber zwingen dürfen sie niemanden. Ich habe nachgedacht – ich stimme zu!"}}]},
+  {id:"t6",name:"Schlussabstimmung ausrufen",needs:["t4","t5"],steps:[{st:"glocke",g:"vote",d:{ja:384,nein:212,enth:21}}]}]},
+/* ------------------------------------------------ 3 */
+{id:"3",num:"3",short:"Bundesrat",title:"Bundesrat – zweiter Durchgang",sub:"Die Weiche: Einspruchs- oder Zustimmungsgesetz?",art:"Art. 77 I, II GG",next:"4",
+ intro:"Der Bundestag hat das Gesetz beschlossen – jetzt ist der Bundesrat dran (Art. 77 I). Zuerst die wichtigste Frage im Schaubild: Ist es ein Einspruchs- oder ein Zustimmungsgesetz? Davon hängt der weitere Weg ab. Einige Länder sind unzufrieden …",
+ recap:["Im <b>zweiten Durchgang</b> befasst sich der Bundesrat mit dem Gesetzesbeschluss des Bundestags (Art. 77 I).","<b>Einspruchsgesetz</b> ist der Regelfall. <b>Zustimmungsgesetz</b> ist ein Gesetz nur dann, wenn das Grundgesetz die Zustimmung ausdrücklich verlangt (z. B. Art. 79 II, 104a IV, 105 III).","Beim Einspruchsgesetz <b>muss</b> der Bundesrat den <b>Vermittlungsausschuss</b> binnen 3 Wochen anrufen, wenn er Einspruch einlegen will (Art. 77 II, III).","Beim Zustimmungsgesetz <b>kann</b> er ihn anrufen – ebenso Bundestag und Bundesregierung (Art. 77 II S. 4).","Im Bundesrat braucht jeder Beschluss mindestens <b>35 von 69 Stimmen</b>. Enthaltungen wirken wie Nein-Stimmen."],
  rooms:[
   {id:"nord",name:"Länderbüro Nord",c:0,r:0,floor:"#5d7d68",pat:"carpet",deco:["desks"]},
   {id:"plenum",name:"Plenarsaal des Bundesrats",c:1,r:0,floor:"#b49f78",pat:"wood",deco:["plenum"],w:540,h:380},
   {id:"sued",name:"Länderbüro Süd",c:2,r:0,floor:"#65699a",pat:"carpet",deco:["desks"]},
   {id:"presse",name:"Pressestelle",c:0,r:1,floor:"#8a909a",pat:"tile",deco:["sofas"]},
   {id:"foyer",name:"Foyer",c:1,r:1,floor:"#bdb6a8",pat:"marble",deco:["rug","plants"]},
-  {id:"ausschuss",name:"Ausschussraum",c:2,r:1,floor:"#7b5a48",pat:"carpet",deco:["oval"]}],
+  {id:"ausschuss",name:"Rechtsausschuss",c:2,r:1,floor:"#7b5a48",pat:"carpet",deco:["oval"]}],
  links:[["nord","plenum"],["plenum","sued"],["plenum","foyer"],["presse","foyer"],["foyer","ausschuss"],["nord","presse"],["sued","ausschuss"]],
  spawn:"foyer",
  st:[
   {id:"scan",room:"foyer",x:.8,y:.1,type:"scanner"},
-  {id:"board",room:"plenum",x:.84,y:.1,type:"board"},
+  {id:"stimmtafel",room:"presse",x:.5,y:.1,type:"board"},
+  {id:"tafel",room:"plenum",x:.84,y:.1,type:"board"},
+  {id:"pruef",room:"ausschuss",x:.5,y:.12,type:"terminal"},
   {id:"schmitz",room:"nord",x:.5,y:.26,npc:{name:"Frau Schmitz",role:"Nordrhein-Westfalen",look:LOOK("#d9822b",0,"brown","long")}},
   {id:"huber",room:"sued",x:.5,y:.26,npc:{name:"Herr Huber",role:"Bayern",look:LOOK("#2c5aa0",1,"brown","short",{glasses:true})}},
   {id:"wolf",room:"presse",wander:["presse","foyer","plenum"],npc:{name:"Frau Wolf",role:"Sachsen",look:LOOK("#3a9a55",0,"blond","long")}},
-  {id:"fakten",room:"presse",x:.5,y:.1,type:"terminal"},
-  {id:"stempel",room:"ausschuss",x:.5,y:.12,type:"stampdesk"},
   {id:"praes",room:"plenum",x:.28,y:.17,npc:{name:"Die Bundesratspräsidentin",role:"leitet die Sitzung",look:LOOK("#8e2b3a",4,"grey","bun")}}],
  tasks:[
   {id:"t1",name:"Besucherausweis scannen",steps:[{st:"scan",g:"swipe"}]},
-  {id:"t2",name:"Stimmen der Länder zuordnen",steps:[{st:"board",g:"wires",d:{title:"Stimmen im Bundesrat",sub:"Verbinde jedes Land mit seiner Stimmenzahl.",
-    left:["Bayern","Hessen","Berlin","Bremen"],right:["6 Stimmen","5 Stimmen","4 Stimmen","3 Stimmen"],why:"Länder mit mehr Einwohnern haben mehr Stimmen – aber nicht im gleichen Verhältnis. Insgesamt sind es 69."}}]},
-  {id:"t3",name:"Stellungnahmen der Länder einholen",steps:[
-    {st:"schmitz",g:"talk",say:"Hallo! Ich bin Ministerin in Nordrhein-Westfalen. Im Bundesrat sitzen keine gewählten Abgeordneten, sondern <b>Mitglieder der Landesregierungen</b>. NRW findet den Entwurf gut – wir wünschen uns nur mehr Reparatur-Cafés."},
-    {st:"huber",g:"quiz",say:"Grüß Gott! Bayern hat noch ein paar Anmerkungen. Aber sag mal:",d:{q:"Wie viel Zeit hat der Bundesrat normalerweise für seine Stellungnahme?",a:["3 Tage","6 Wochen","1 Jahr","Unbegrenzt"],ok:1,
-      why:"Richtig – in der Regel 6 Wochen (Art. 76 II). Bei besonders eiligen oder umfangreichen Entwürfen gelten andere Fristen."}},
-    {st:"wolf",g:"talk",say:"Sachsen möchte, dass kleine Reparaturbetriebe gefördert werden. Das schreiben wir in die Stellungnahme. Aber Achtung: Die Stellungnahme ist nur eine <b>Empfehlung</b> – der Bundestag muss sich nicht daran halten."}]},
-  {id:"t4",name:"Fakten-Check für die Presse",steps:[{st:"fakten",g:"sort",d:{title:"Fakten-Check",sub:"Die Pressestelle braucht korrekte Infos über den Bundesrat. Stimmt das?",bins:["✔ Stimmt","✘ Stimmt nicht"],
-    items:[["Der Bundesrat hat insgesamt 69 Stimmen.",0],["Jedes Land hat gleich viele Stimmen.",1,"Nein – je nach Einwohnerzahl 3, 4, 5 oder 6 Stimmen (Art. 51 II)."],["Ein Land muss seine Stimmen einheitlich abgeben.",0,"Stimmt (Art. 51 III). Ein Land kann nicht 3 × Ja und 3 × Nein sagen."],["Die Stellungnahme des Bundesrats ist für den Bundestag bindend.",1,"Nein, sie ist eine Empfehlung."],["Die Mitglieder des Bundesrats werden direkt vom Volk gewählt.",1,"Nein – die Landesregierungen schicken sie."]]}}]},
-  {id:"t5",name:"Stellungnahme beschließen",steps:[{st:"stempel",g:"stamp",d:{title:"Stellungnahme beschließen",sub:"Die Ausschüsse haben vorbereitet – jetzt alle Seiten abstempeln!",doc:"Stellungnahme des Bundesrates",mark:"BESCHLOSSEN",n:4}}]},
-  {id:"t6",name:"Stellungnahme weiterleiten",needs:["t2","t3","t4","t5"],steps:[{st:"praes",g:"quiz",say:"Die Stellungnahme ist beschlossen. Vielen Dank für deine Arbeit!",
-    d:{q:"Wie geht es mit dem Entwurf jetzt weiter?",a:["Der Bundesrat schickt ihn direkt zum Bundespräsidenten","Die Bundesregierung schreibt eine Gegenäußerung und leitet alles dem Bundestag zu","Das Gesetz ist damit beschlossen","Die Länder stimmen per Volksentscheid ab"],ok:1,
-     wrong:{0:"Viel zu früh – der Bundestag hat noch gar nicht beraten!",2:"Nein, der Bundesrat hat nur Stellung genommen. Beschließen muss der Bundestag.",3:"Volksentscheide über Bundesgesetze gibt es im Grundgesetz nicht."},
-     why:"Richtig! Die Bundesregierung antwortet mit einer Gegenäußerung und schickt Entwurf, Stellungnahme und Gegenäußerung an den Bundestag."}}]}]},
-/* ------------------------------------------------ 3 */
-{title:"Bundestag – 1. Lesung & Ausschuss",sub:"Beratung im Fachausschuss",art:"Art. 77 I GG",
- intro:"Der Entwurf ist im Bundestag! Nach der 1. Lesung wird er an den Fachausschuss überwiesen. Dort wird er genau geprüft: Expertinnen werden angehört, Berichterstatter schreiben den Bericht.",
- recap:["In der <b>1. Lesung</b> wird der Entwurf vorgestellt und an einen oder mehrere <b>Ausschüsse</b> überwiesen.","Im Ausschuss passiert die eigentliche Detailarbeit – oft mit einer <b>öffentlichen Anhörung</b> von Sachverständigen.","Jede Fraktion stellt <b>Berichterstatter</b> für das Gesetz.","Am Ende beschließt der Ausschuss eine <b>Beschlussempfehlung mit Bericht</b> für das Plenum."],
- rooms:[
-  {id:"fraktion",name:"Fraktionssaal",c:0,r:0,floor:"#6a5a88",pat:"carpet",deco:["desks"]},
-  {id:"plenum",name:"Plenarsaal des Bundestags",c:1,r:0,floor:"#4b6fa8",pat:"carpet",deco:["plenum"],w:540,h:380},
-  {id:"biblio",name:"Bibliothek",c:2,r:0,floor:"#8c6f4f",pat:"wood",deco:["shelves"]},
-  {id:"cafe",name:"Cafeteria",c:0,r:1,floor:"#c7ae78",pat:"tile",deco:["round"]},
-  {id:"halle",name:"Eingangshalle",c:1,r:1,floor:"#bdb6a8",pat:"marble",deco:["rug","plants"]},
-  {id:"ausschuss",name:"Ausschusssaal",c:2,r:1,floor:"#6f5649",pat:"carpet",deco:["oval"]}],
- links:[["fraktion","plenum"],["plenum","biblio"],["plenum","halle"],["cafe","halle"],["halle","ausschuss"],["fraktion","cafe"],["biblio","ausschuss"]],
- spawn:"halle",
- st:[
-  {id:"scan",room:"halle",x:.2,y:.1,type:"scanner"},
-  {id:"pult",room:"plenum",x:.5,y:.13,type:"podium"},
-  {id:"lehmann",room:"ausschuss",x:.18,y:.24,npc:{name:"Prof. Lehmann",role:"Sachverständige (Universität)",look:LOOK("#7a3f99",1,"grey","long",{glasses:true})}},
-  {id:"kaya",room:"cafe",wander:["cafe","halle","plenum"],npc:{name:"Meisterin Kaya",role:"Sachverständige (Handwerk)",look:LOOK("#d1a02a",2,"black","bun")}},
-  {id:"vogel",room:"fraktion",wander:["fraktion","plenum","biblio"],npc:{name:"Abg. Vogel",role:"Berichterstatter",look:LOOK("#2f62c9",0,"brown","short")}},
-  {id:"kuehn",room:"cafe",wander:["cafe","fraktion"],npc:{name:"Abg. Kühn",role:"Berichterstatterin",look:LOOK("#c23b3b",4,"red","long")}},
-  {id:"petersen",room:"biblio",x:.3,y:.66,npc:{name:"Abg. Petersen",role:"Berichterstatter",look:LOOK("#3c9a60",3,"black","curly")}},
-  {id:"gutachten",room:"biblio",x:.8,y:.62,type:"terminal"},
-  {id:"postfach",room:"ausschuss",x:.84,y:.1,type:"terminal"},
-  {id:"stempel",room:"ausschuss",x:.5,y:.12,type:"stampdesk"}],
- tasks:[
-  {id:"t1",name:"Hausausweis scannen",steps:[{st:"scan",g:"swipe"}]},
-  {id:"t2",name:"Rede in der 1. Lesung",steps:[{st:"pult",g:"order",d:{title:"Rede: Wie geht es weiter?",sub:"Erkläre dem Plenum den Weg im Bundestag. Tippe die Schritte in der richtigen Reihenfolge an.",
-    items:["1. Lesung (Aussprache)","Überweisung an den Ausschuss","Ausschussberatung & Anhörung","Beschlussempfehlung des Ausschusses","2. Lesung (Einzelberatung, Änderungsanträge)","3. Lesung & Schlussabstimmung"]}}]},
-  {id:"t3",name:"Sachverständige anhören",steps:[
-    {st:"lehmann",g:"talk",say:"Bei der <b>öffentlichen Anhörung</b> befragen die Abgeordneten Expertinnen und Experten. Meine Forschung zeigt: Reparieren spart Rohstoffe und reduziert Elektroschrott deutlich."},
-    {st:"kaya",g:"talk",say:"Ich bin Elektromeisterin. Für uns ist wichtig: Wir brauchen <b>Ersatzteile und Reparaturanleitungen</b> zu fairen Preisen – sonst nützt das schönste Gesetz nichts!"}]},
-  {id:"t4",name:"Berichterstatter finden",steps:[
-    {st:"vogel",g:"sign",say:"Ah, da bist du ja! Ich bin Berichterstatter meiner Fraktion für das Reparaturgesetz. Ich unterschreibe den Bericht.",d:{doc:"Bericht des Ausschusses",who:"Abg. Vogel"}},
-    {st:"kuehn",g:"sign",say:"Jede Fraktion stellt eine Berichterstatterin oder einen Berichterstatter. Für meine Fraktion bin ich das. Kurze Frage noch:",
-     d:{doc:"Bericht des Ausschusses",who:"Abg. Kühn",quiz:{q:"Was beschließt der Ausschuss am Ende seiner Beratungen?",a:["Das fertige Gesetz","Eine Beschlussempfehlung mit Bericht für das Plenum","Die Zustimmung des Bundesrats","Den Bundeshaushalt"],ok:1,
-      why:"Genau – der Ausschuss beschließt nichts Endgültiges. Er empfiehlt dem Plenum, wie es abstimmen soll."}}},
-    {st:"petersen",g:"sign",say:"Ich hab mich hier in der Bibliothek versteckt, um in Ruhe den Bericht zu lesen. Passt alles – ich unterschreibe!",d:{doc:"Bericht des Ausschusses",who:"Abg. Petersen"}}]},
-  {id:"t5",name:"Gutachten beschaffen",ordered:true,steps:[
-    {st:"gutachten",g:"transfer",d:{mode:"down",title:"Gutachten der Wissenschaftlichen Dienste",from:"Bibliothek",to:"Tablet",file:"📑"}},
-    {st:"postfach",g:"transfer",d:{mode:"up",title:"Gutachten ins Ausschuss-Postfach",from:"Tablet",to:"Ausschuss",file:"📑"}}]},
-  {id:"t6",name:"Beschlussempfehlung beschließen",needs:["t3","t4","t5"],steps:[{st:"stempel",g:"stamp",d:{title:"Beschlussempfehlung",sub:"Die Mehrheit im Ausschuss stimmt zu. Stemple alle Seiten der Beschlussempfehlung!",doc:"Beschlussempfehlung und Bericht",mark:"BESCHLOSSEN",n:4}}]}]},
+  {id:"t2",name:"Stimmen der Länder zuordnen",steps:[{st:"stimmtafel",g:"wires",d:{title:"Stimmen im Bundesrat",sub:"Verbinde jedes Land mit seiner Stimmenzahl.",
+    left:["Bayern","Hessen","Berlin","Bremen"],right:["6 Stimmen","5 Stimmen","4 Stimmen","3 Stimmen"],why:"Länder mit mehr Einwohnern haben mehr Stimmen (Art. 51 II) – insgesamt 69. Jedes Land stimmt einheitlich ab."}}]},
+  {id:"t3",name:"Die Weiche: Welcher Gesetzestyp?",steps:[{st:"pruef",g:"sort",d:{title:"Einspruchs- oder Zustimmungsgesetz?",sub:"Der Rechtsausschuss prüft: Welche Gesetze brauchen die Zustimmung des Bundesrats?",bins:["🟣 Zustimmungsgesetz","🔵 Einspruchsgesetz"],
+    items:[["Eine Änderung des Grundgesetzes",0,"Richtig – dafür braucht es sogar 2/3 der Stimmen im Bundesrat (Art. 79 II)."],["Eine Steuer, die ganz oder teilweise den Ländern zufließt",0,"Stimmt (Art. 105 III)."],["Die Länder müssen Geld an Bürgerinnen und Bürger auszahlen",0,"Stimmt (Art. 104a IV)."],
+      ["Ein Gesetz, bei dem das Grundgesetz keine Zustimmung verlangt",1,"Genau – das ist der Regelfall!"],["Das Recht-auf-Reparatur-Gesetz: Pflichten für Hersteller und Bußgelder",1,"Richtig! Nichts davon verlangt laut Grundgesetz die Zustimmung. Unser Gesetz ist ein Einspruchsgesetz."]]}}]},
+  {id:"t4",name:"Positionen der Länder einholen",steps:[
+    {st:"schmitz",g:"talk",say:"Nordrhein-Westfalen findet das Gesetz gut. Wir wollen es nicht aufhalten."},
+    {st:"huber",g:"talk",say:"Bayern ist unzufrieden: Für kleine Handwerksbetriebe ist das zu teuer! Wir wollen Änderungen – und dafür den <b>Vermittlungsausschuss</b> anrufen."},
+    {st:"wolf",g:"quiz",say:"Sachsen ist auch skeptisch. Aber wie können wir ein Einspruchsgesetz überhaupt aufhalten?",d:{q:"Was muss der Bundesrat bei einem Einspruchsgesetz tun, wenn er Einspruch einlegen will?",a:["Zuerst binnen 3 Wochen den Vermittlungsausschuss anrufen","Sofort Einspruch einlegen","Das Bundesverfassungsgericht fragen","Nichts – Einspruchsgesetze kann er nicht beeinflussen"],ok:0,
+      wrong:{1:"Ohne vorheriges Vermittlungsverfahren ist ein Einspruch nicht möglich (Art. 77 III).",2:"Das Bundesverfassungsgericht ist hier nicht zuständig.",3:"Doch – mit Einspruch kann er es zumindest aufhalten."},
+      why:"Richtig! Im Schaubild: „Einspruchsgesetze: Anrufung muss erfolgen“ (Art. 77 II, III)."}}]},
+  {id:"t5",name:"Abstimmung: Vermittlungsausschuss anrufen?",needs:["t2","t3","t4"],steps:[{st:"tafel",g:"count",d:{title:"Antrag: Vermittlungsausschuss anrufen",sub:"Zähle die Ja-Stimmen der Länder zusammen. Grün = Ja, rot = Nein, grau = Enthaltung.",
+    laender:[["Baden-Württemberg",6,"ja"],["Bayern",6,"ja"],["Berlin",4,"nein"],["Brandenburg",4,"enth"],["Bremen",3,"nein"],["Hamburg",3,"nein"],["Hessen",5,"ja"],["Mecklenburg-Vorp.",3,"enth"],
+      ["Niedersachsen",6,"ja"],["Nordrhein-Westfalen",6,"nein"],["Rheinland-Pfalz",4,"ja"],["Saarland",3,"nein"],["Sachsen",4,"ja"],["Sachsen-Anhalt",4,"enth"],["Schleswig-Holstein",4,"nein"],["Thüringen",4,"ja"]],
+    why:"35 von 69 – genau die nötige absolute Mehrheit (mindestens 35)! Der Bundesrat ruft den Vermittlungsausschuss an."}}]},
+  {id:"t6",name:"Anrufung bekanntgeben",needs:["t5"],steps:[{st:"praes",g:"quiz",say:"Der Bundesrat ruft den Vermittlungsausschuss an. Eine Frage für die Pressemitteilung:",
+    d:{q:"Wer dürfte bei einem Zustimmungsgesetz den Vermittlungsausschuss außerdem anrufen?",a:["Auch Bundestag und Bundesregierung","Nur der Bundespräsident","Jede Landesregierung allein","Das Bundesverfassungsgericht"],ok:0,
+     wrong:{1:"Der Bundespräsident hat mit dem Vermittlungsausschuss nichts zu tun.",2:"Nein – es entscheidet der Bundesrat als Ganzes.",3:"Gerichte rufen den Vermittlungsausschuss nicht an."},
+     why:"Richtig (Art. 77 II S. 4) – im Schaubild die gestrichelten Pfeile von Bundesregierung und Bundestag. Bei unserem Einspruchsgesetz kann nur der Bundesrat ihn anrufen."}}]}]},
 /* ------------------------------------------------ 4 */
-{title:"Bundestag – 2. & 3. Lesung",sub:"Mehrheit organisieren & abstimmen",art:"Art. 42 II, 77 I GG",
- intro:"Heute wird abgestimmt! Verteile die Drucksachen, überzeuge die unentschlossenen Abgeordneten und rufe dann die Schlussabstimmung im Plenarsaal aus.",
- recap:["In der <b>2. Lesung</b> wird über jeden Paragrafen und über Änderungsanträge einzeln abgestimmt.","In der <b>3. Lesung</b> folgt die <b>Schlussabstimmung</b> über das ganze Gesetz.","Für ein normales Gesetz reicht die <b>Mehrheit der abgegebenen Stimmen</b> (Art. 42 II).","Abgeordnete sind <b>nur ihrem Gewissen</b> unterworfen (Art. 38 I) – einen rechtlichen Fraktionszwang gibt es nicht.","Der Bundestagspräsident leitet das beschlossene Gesetz an den <b>Bundesrat</b> weiter (zweiter Durchgang)."],
+{id:"4",num:"4",short:"Vermittlung",title:"Vermittlungsausschuss",sub:"Kompromiss zwischen Bundestag und Bundesrat",art:"Art. 77 II GG",next:"5",
+ intro:"Der Vermittlungsausschuss ist angerufen. Hier sitzen 16 Mitglieder des Bundestags und 16 des Bundesrats zusammen und suchen vertraulich einen Kompromiss. Am Ende steht ein Einigungsvorschlag – mit oder ohne Änderung.",
+ recap:["Der <b>Vermittlungsausschuss</b> hat <b>16 Mitglieder aus dem Bundestag und 16 aus dem Bundesrat</b>. Die Bundesratsmitglieder sind dort <b>nicht an Weisungen</b> gebunden (Art. 77 II).","Er tagt <b>vertraulich</b> und macht einen <b>Einigungsvorschlag</b> – beschließen kann er das Gesetz nicht.","Schlägt er eine <b>Änderung</b> vor, muss der <b>Bundestag erneut beschließen</b> (Art. 77 II S. 5).","Schlägt er <b>keine Änderung</b> vor, geht das Gesetz direkt zurück an den Bundesrat."],
+ rooms:[
+  {id:"btfl",name:"Bundestags-Seite",c:0,r:0,floor:"#5a6f99",pat:"carpet",deco:["desks"]},
+  {id:"va",name:"Sitzungssaal des Vermittlungsausschusses",c:1,r:0,floor:"#5b4a7a",pat:"carpet",deco:["oval"],w:540,h:380},
+  {id:"brfl",name:"Bundesrats-Seite",c:2,r:0,floor:"#5d7d68",pat:"carpet",deco:["desks"]},
+  {id:"archiv",name:"Archiv",c:0,r:1,floor:"#8f7a5c",pat:"wood",deco:["shelves"]},
+  {id:"foyer",name:"Foyer",c:1,r:1,floor:"#bdb6a8",pat:"marble",deco:["rug","plants"]},
+  {id:"sekr",name:"Sekretariat",c:2,r:1,floor:"#9aa3ad",pat:"tile",deco:["printers"]}],
+ links:[["btfl","va"],["va","brfl"],["va","foyer"],["archiv","foyer"],["foyer","sekr"],["btfl","archiv"],["brfl","sekr"]],
+ spawn:"foyer",
+ st:[
+  {id:"roth",room:"btfl",x:.5,y:.26,npc:{name:"Abg. Roth",role:"Vermittlungsausschuss (Bundestag)",look:LOOK("#c0682b",1,"brown","curly")}},
+  {id:"albers",room:"brfl",x:.5,y:.26,npc:{name:"Ministerin Albers",role:"Vermittlungsausschuss (Bundesrat)",look:LOOK("#2f8f8f",0,"grey","short",{glasses:true})}},
+  {id:"vapc",room:"archiv",x:.5,y:.55,type:"terminal"},
+  {id:"tafel",room:"foyer",x:.8,y:.1,type:"board"},
+  {id:"vorsitz",room:"va",x:.16,y:.22,npc:{name:"Der Vorsitzende",role:"leitet den Vermittlungsausschuss",look:LOOK("#3c4f8f",3,"grey","short",{glasses:true})}},
+  {id:"druck",room:"sekr",x:.5,y:.1,type:"printer"},
+  {id:"fach",room:"foyer",x:.2,y:.1,type:"mailbox"}],
+ tasks:[
+  {id:"t1",name:"Mitglieder zusammenrufen",steps:[
+    {st:"roth",g:"talk",say:"Ich bin eines der <b>16 Mitglieder aus dem Bundestag</b> im Vermittlungsausschuss. Die Fraktionen besetzen die Plätze nach ihrer Stärke. Ich komme sofort!"},
+    {st:"albers",g:"talk",say:"Ich bin eines der <b>16 Mitglieder aus dem Bundesrat</b> – jedes Land schickt eins. Im Vermittlungsausschuss bin ich <b>nicht an Weisungen</b> meiner Landesregierung gebunden (Art. 77 II). So kann man freier verhandeln."}]},
+  {id:"t2",name:"Regeln des Vermittlungsausschusses",steps:[{st:"vapc",g:"sort",d:{title:"Was gilt im Vermittlungsausschuss?",sub:"Stimmt das?",bins:["✔ Stimmt","✘ Stimmt nicht"],
+    items:[["Er hat 16 Mitglieder aus dem Bundestag und 16 aus dem Bundesrat.",0],["Er kann das Gesetz selbst endgültig beschließen.",1,"Nein – er macht nur einen Einigungsvorschlag. Entscheiden müssen Bundestag und Bundesrat."],["Er tagt vertraulich, nicht öffentlich.",0,"Stimmt – so lassen sich Kompromisse leichter finden."],
+      ["Er darf ganz neue Themen ins Gesetz schreiben, die nie beraten wurden.",1,"Nein – er muss im Rahmen des bisherigen Gesetzgebungsverfahrens bleiben (so das Bundesverfassungsgericht)."],["Er versucht, einen Kompromiss zwischen Bundestag und Bundesrat zu finden.",0]]}}]},
+  {id:"t3",name:"Ablauf erklären",steps:[{st:"tafel",g:"order",d:{title:"Wie geht es nach dem Vermittlungsausschuss weiter?",sub:"Tippe die Schritte für unser Einspruchsgesetz in der richtigen Reihenfolge an.",
+    items:["Bundesrat ruft den Vermittlungsausschuss an","Vertrauliche Beratung im Ausschuss","Einigungsvorschlag mit Änderung","Bundestag beschließt erneut über die Änderung","Bundesrat entscheidet: Einspruch oder nicht?"],
+    why:"Genau so steht es im Schaubild: Änderungsvorschlag → Bundestag (Art. 77 II S. 5) → Bundesrat (Art. 77 III)."}}]},
+  {id:"t4",name:"Einigungsvorschlag beschließen",needs:["t1","t2","t3"],steps:[{st:"vorsitz",g:"quiz",say:`Nach langen Verhandlungen haben wir einen Kompromiss: <b>${KOMPROMISS}</b>. Der Ausschuss beschließt das als Einigungsvorschlag.`,
+    d:{q:"Der Vermittlungsausschuss schlägt eine Änderung vor. Was passiert jetzt?",a:["Der Bundestag muss erneut beschließen","Das Gesetz ist sofort in Kraft","Der Bundesrat muss nichts mehr tun","Der Bundespräsident entscheidet über den Kompromiss"],ok:0,
+     wrong:{1:"Nein – der Ausschuss kann nichts endgültig beschließen.",2:"Doch – nach dem Bundestag ist der Bundesrat wieder dran.",3:"Der Bundespräsident kommt erst ganz am Ende."},
+     why:"Richtig (Art. 77 II S. 5). Ohne Änderungsvorschlag ginge es direkt zurück zum Bundesrat."}}]},
+  {id:"t5",name:"Einigungsvorschlag übermitteln",needs:["t4"],ordered:true,steps:[
+    {st:"druck",g:"transfer",d:{mode:"down",title:"Einigungsvorschlag drucken",sub:"Kompromiss: "+KOMPROMISS+".",from:"Ausschuss",to:"Mappe",file:"🤝"}},
+    {st:"fach",g:"transfer",d:{mode:"up",title:"An den Bundestag übermitteln",from:"Mappe",to:"Bundestag",file:"🤝"}}]}]},
+/* ------------------------------------------------ 5 */
+{id:"5",num:"5",short:"BT erneut",title:"Bundestag – erneuter Beschluss",sub:"Abstimmung über den Einigungsvorschlag",art:"Art. 77 II S. 5 GG",next:"6a",alt:"6b",
+ intro:"Der Vermittlungsausschuss hat eine Änderung vorgeschlagen. Deshalb muss der Bundestag noch einmal abstimmen. Verteile die Drucksache, informiere die Fraktionen und rufe die Abstimmung aus.",
+ recap:["Schlägt der Vermittlungsausschuss eine Änderung vor, muss der <b>Bundestag erneut beschließen</b> (Art. 77 II S. 5).","Der Bundestag kann den Einigungsvorschlag nur <b>annehmen oder ablehnen</b> – ändern kann er ihn nicht mehr.","Danach ist wieder der <b>Bundesrat</b> dran. Jetzt trennt sich der Weg: <b>Einspruchsgesetz</b> (Art. 77 III) oder <b>Zustimmungsgesetz</b> (Art. 77 IIa)."],
  rooms:[
   {id:"fraka",name:"Fraktionssaal A",c:0,r:0,floor:"#5a6f99",pat:"carpet",deco:["desks"]},
   {id:"plenum",name:"Plenarsaal des Bundestags",c:1,r:0,floor:"#4b6fa8",pat:"carpet",deco:["plenum"],w:540,h:380},
@@ -426,75 +487,158 @@ const LEVELS=[
  links:[["fraka","plenum"],["plenum","frakb"],["plenum","halle"],["lobby","halle"],["halle","bueros"],["fraka","lobby"],["frakb","bueros"]],
  spawn:"halle",
  st:[
+  {id:"scan",room:"halle",x:.2,y:.1,type:"scanner"},
   {id:"drucker",room:"bueros",x:.5,y:.1,type:"printer"},
   {id:"fach",room:"plenum",x:.86,y:.1,type:"mailbox"},
   {id:"tafel",room:"fraka",x:.5,y:.1,type:"board"},
-  {id:"tafel2",room:"frakb",x:.5,y:.1,type:"board"},
-  {id:"krueger",room:"lobby",wander:["lobby","halle","bueros"],npc:{name:"Abg. Krüger",role:"noch unentschlossen",look:LOOK("#7d8a2e",0,"blond","short")}},
-  {id:"demir",room:"frakb",wander:["frakb","plenum","fraka"],npc:{name:"Abg. Demir",role:"noch unentschlossen",look:LOOK("#2b8fbf",2,"black","short",{glasses:true})}},
-  {id:"lange",room:"lobby",x:.5,y:.22,npc:{name:"Abg. Lange",role:"noch unentschlossen",look:LOOK("#b0558f",4,"brown","bun")}},
+  {id:"roth",room:"lobby",x:.5,y:.22,npc:{name:"Abg. Roth",role:"war im Vermittlungsausschuss",look:LOOK("#c0682b",1,"brown","curly")}},
+  {id:"vogel",room:"frakb",wander:["frakb","plenum","fraka"],npc:{name:"Abg. Vogel",role:"Berichterstatter",look:LOOK("#2f62c9",0,"brown","short")}},
+  {id:"kuehn",room:"bueros",x:.5,y:.3,npc:{name:"Abg. Kühn",role:"Berichterstatterin",look:LOOK("#c23b3b",4,"red","long")}},
   {id:"glocke",room:"plenum",x:.5,y:.14,type:"vote"}],
  tasks:[
-  {id:"t1",name:"Drucksachen verteilen",ordered:true,steps:[
-    {st:"drucker",g:"transfer",d:{mode:"down",title:"Drucksache drucken",from:"Druckerei",to:"Aktenwagen",file:"📚"}},
+  {id:"t1",name:"Hausausweis scannen",steps:[{st:"scan",g:"swipe"}]},
+  {id:"t2",name:"Bericht aus dem Vermittlungsausschuss",steps:[{st:"roth",g:"talk",say:`Ich komme gerade aus dem Vermittlungsausschuss. Der Kompromiss: <b>${KOMPROMISS}</b>. Weil das eine Änderung ist, muss der Bundestag jetzt <b>erneut beschließen</b>.`}]},
+  {id:"t3",name:"Drucksache verteilen",ordered:true,steps:[
+    {st:"drucker",g:"transfer",d:{mode:"down",title:"Einigungsvorschlag als Drucksache drucken",from:"Druckerei",to:"Aktenwagen",file:"📚"}},
     {st:"fach",g:"transfer",d:{mode:"up",title:"In die Fächer der Abgeordneten verteilen",from:"Aktenwagen",to:"Postfächer",file:"📚"}}]},
-  {id:"t2",name:"Unentschlossene überzeugen",steps:[
-    {st:"krueger",g:"quiz",say:"Ich bin noch unsicher … und den Ablauf hab ich auch vergessen. Hilf mir mal:",d:{q:"In welcher Lesung wird über Änderungsanträge zu einzelnen Paragrafen abgestimmt?",a:["1. Lesung","2. Lesung","3. Lesung","Im Bundesrat"],ok:1,
-      wrong:{0:"In der 1. Lesung gibt es nur eine allgemeine Aussprache.",2:"In der 3. Lesung wird über das ganze Gesetz abgestimmt.",3:"Der Bundesrat kann keine Änderungsanträge im Bundestag stellen."},why:"Richtig – die 2. Lesung ist die Einzelberatung. Danke, jetzt bin ich überzeugt!"}},
-    {st:"demir",g:"quiz",say:"Ich will nicht, dass das Gesetz knapp scheitert. Wie viele Stimmen brauchen wir eigentlich?",d:{q:"Welche Mehrheit braucht ein normales Gesetz in der Schlussabstimmung?",a:["Zwei Drittel aller Mitglieder (420)","Die Mehrheit der Mitglieder (316)","Die Mehrheit der abgegebenen Stimmen","Alle 630 Abgeordneten"],ok:2,
-      wrong:{0:"Zwei Drittel braucht man für Grundgesetzänderungen (Art. 79 II).",1:"Die „Kanzlermehrheit“ braucht man z. B. für die Kanzlerwahl – nicht für normale Gesetze.",3:"Einstimmigkeit ist nicht nötig – das wäre auch kaum zu schaffen."},why:"Genau: einfache Mehrheit der abgegebenen Stimmen (Art. 42 II). Mehr Ja als Nein reicht. Ich bin dabei!"}},
-    {st:"lange",g:"quiz",say:"Meine Fraktion will, dass ich zustimme. Aber ich habe Bedenken …",d:{q:"Muss Abg. Lange so abstimmen, wie die Fraktion es will?",a:["Ja, das schreibt das Grundgesetz vor","Nein – Abgeordnete sind nur ihrem Gewissen unterworfen","Ja, sonst verliert sie sofort ihr Mandat","Nur, wenn der Bundespräsident es anordnet"],ok:1,
-      wrong:{0:"Nein, im Grundgesetz steht das Gegenteil (Art. 38 I).",2:"Das Mandat kann man deswegen nicht verlieren.",3:"Der Bundespräsident hat Abgeordneten nichts anzuordnen."},
-      why:"Richtig (Art. 38 I). Fraktionen erwarten oft Geschlossenheit („Fraktionsdisziplin“), aber zwingen dürfen sie niemanden. Ich habe nachgedacht – ich stimme zu!"}}]},
-  {id:"t3",name:"Probeabstimmung auszählen",steps:[{st:"tafel",g:"count",d:{title:"Probeabstimmung in der Fraktion",sub:"Zähle die Ja-Stimmen (grün) und tippe die Zahl ein.",cards:{ja:17,nein:5,enth:3},
-    why:"17 Ja, 5 Nein, 3 Enthaltungen – die Fraktion steht hinter dem Gesetz."}}]},
-  {id:"t4",name:"Mehrheiten verstehen",steps:[{st:"tafel2",g:"wires",d:{title:"Welche Mehrheit wofür?",sub:"Verbinde die Abstimmung mit der nötigen Mehrheit (630 Abgeordnete).",
-    left:["Normales Gesetz","Grundgesetzänderung","Wahl des Bundeskanzlers","Zurückweisen eines 2/3-Einspruchs"],
-    right:["Mehrheit der abgegebenen Stimmen","2/3 der Mitglieder (420)","Mehrheit der Mitglieder (316)","2/3 der Abstimmenden, mind. 316"],why:"Art. 42 II, Art. 79 II, Art. 63 II und Art. 77 IV GG."}}]},
-  {id:"t5",name:"Schlussabstimmung ausrufen",needs:["t1","t2","t3","t4"],steps:[{st:"glocke",g:"vote",d:{ja:384,nein:212,enth:21}}]}]},
-/* ------------------------------------------------ 5 */
-{title:"Bundesrat – zweiter Durchgang",sub:"Vermittlungsausschuss",art:"Art. 77 II–III, 78 GG",
- intro:"Der Bundestag hat das Gesetz beschlossen. Jetzt ist der Bundesrat wieder dran – und einige Länder sind unzufrieden. Es ist ein Einspruchsgesetz: Der Bundesrat kann es nur aufhalten, wenn er zuerst den Vermittlungsausschuss anruft …",
- recap:["Beim <b>Einspruchsgesetz</b> (dem Regelfall) kann der Bundesrat binnen 3 Wochen den <b>Vermittlungsausschuss</b> anrufen (Art. 77 II).","Der Vermittlungsausschuss hat <b>16 Mitglieder aus dem Bundestag und 16 aus dem Bundesrat</b>, tagt vertraulich und sucht einen Kompromiss.","Schlägt er eine Änderung vor, muss der <b>Bundestag erneut beschließen</b>.","Legt der Bundesrat danach keinen Einspruch ein, ist das Gesetz <b>zustande gekommen</b> (Art. 78).","Achtung: Im Bundesrat zählen <b>Enthaltungen wie Nein-Stimmen</b> – nötig sind immer mindestens 35 Ja-Stimmen."],
+  {id:"t4",name:"Fraktionen informieren",steps:[
+    {st:"vogel",g:"talk",say:"Der Kompromiss ist nicht perfekt – aber besser als ein Gesetz, das im Bundesrat hängen bleibt. Meine Fraktion stimmt zu."},
+    {st:"kuehn",g:"quiz",say:"Ich würde gern noch etwas am Kompromiss ändern …",d:{q:"Darf der Bundestag den Einigungsvorschlag jetzt noch abändern?",a:["Nein – er kann ihn nur annehmen oder ablehnen","Ja, beliebig","Nur der Bundesrat darf ihn ändern","Ja, aber nur mit Zustimmung des Bundespräsidenten"],ok:0,
+      wrong:{1:"Dann würde das Vermittlungsverfahren ja nie enden.",2:"Auch der Bundesrat kann den Vorschlag nicht ändern – nur Einspruch einlegen oder zustimmen.",3:"Der Bundespräsident hat damit nichts zu tun."},
+      why:"Richtig – über den Einigungsvorschlag wird nur noch abgestimmt. Änderungsanträge sind nicht erlaubt. Na gut, ich stimme zu!"}}]},
+  {id:"t5",name:"Probeabstimmung auszählen",steps:[{st:"tafel",g:"count",d:{title:"Probeabstimmung in der Fraktion",sub:"Zähle die Ja-Stimmen (grün) und tippe die Zahl ein.",cards:{ja:17,nein:5,enth:3},
+    why:"17 Ja, 5 Nein, 3 Enthaltungen – die Fraktion steht hinter dem Kompromiss."}}]},
+  {id:"t6",name:"Abstimmung über den Einigungsvorschlag",needs:["t2","t3","t4","t5"],steps:[{st:"glocke",g:"vote",d:{ja:401,nein:190,enth:18,title:"Abstimmung über den Einigungsvorschlag",sub:"Der Bundestag beschließt erneut (Art. 77 II S. 5). Gib deine Stimme ab!",
+    why:"Mehr Ja- als Nein-Stimmen: Der Bundestag nimmt den Einigungsvorschlag an. Das geänderte Gesetz geht zurück an den Bundesrat."}}]}]},
+/* ------------------------------------------------ 6a */
+{id:"6a",num:"6a",short:"Einspruch",path:"Weg A: Einspruchsgesetz",title:"Bundesrat – Einspruch?",sub:"Weg A: Einspruchsgesetz",art:"Art. 77 III GG",after:["5"],next:"7",
+ intro:"Unser Gesetz ist ein Einspruchsgesetz. Der Bundesrat hat 2 Wochen Zeit, um zu entscheiden: Einspruch oder nicht? Einigen Ländern geht auch der Kompromiss nicht weit genug …",
+ recap:["Bei einem <b>Einspruchsgesetz</b> kann der Bundesrat nach dem Vermittlungsverfahren binnen <b>2 Wochen Einspruch</b> einlegen (Art. 77 III).","Legt er <b>keinen Einspruch</b> ein, ist das Gesetz zustande gekommen (Art. 78).","Für den Einspruch braucht er mindestens <b>35 von 69 Stimmen</b>. Mit <b>2/3 (46 Stimmen)</b> wird es für den Bundestag schwerer, ihn zurückzuweisen.","Ein Einspruch ist kein endgültiges Nein: Der <b>Bundestag kann ihn überstimmen</b> (Art. 77 IV)."],
  rooms:[
-  {id:"laender",name:"Länderbüro",c:0,r:0,floor:"#5d7d68",pat:"carpet",deco:["desks"]},
+  {id:"sued",name:"Länderbüro Süd",c:0,r:0,floor:"#65699a",pat:"carpet",deco:["desks"]},
   {id:"plenum",name:"Plenarsaal des Bundesrats",c:1,r:0,floor:"#b49f78",pat:"wood",deco:["plenum"],w:540,h:380},
-  {id:"va",name:"Vermittlungsausschuss",c:2,r:0,floor:"#5b4a7a",pat:"carpet",deco:["oval"]},
-  {id:"archiv",name:"Archiv",c:0,r:1,floor:"#8f7a5c",pat:"wood",deco:["shelves"]},
+  {id:"nord",name:"Länderbüro Nord",c:2,r:0,floor:"#5d7d68",pat:"carpet",deco:["desks"]},
+  {id:"archiv",name:"Rechtsabteilung",c:0,r:1,floor:"#8f7a5c",pat:"wood",deco:["shelves"]},
   {id:"foyer",name:"Foyer",c:1,r:1,floor:"#bdb6a8",pat:"marble",deco:["rug","plants"]},
-  {id:"bt",name:"Sitzungssaal Bundestag",c:2,r:1,floor:"#4b6fa8",pat:"carpet",deco:["desks"]}],
- links:[["laender","plenum"],["plenum","va"],["plenum","foyer"],["archiv","foyer"],["foyer","bt"],["laender","archiv"],["va","bt"]],
+  {id:"ausschuss",name:"Ausschussraum",c:2,r:1,floor:"#7b5a48",pat:"carpet",deco:["oval"]}],
+ links:[["sued","plenum"],["plenum","nord"],["plenum","foyer"],["archiv","foyer"],["foyer","ausschuss"],["sued","archiv"],["nord","ausschuss"]],
  spawn:"foyer",
  st:[
+  {id:"scan",room:"foyer",x:.8,y:.1,type:"scanner"},
+  {id:"brenner",room:"archiv",x:.28,y:.62,npc:{name:"Dr. Brenner",role:"Rechtsabteilung des Bundesrats",look:LOOK("#5a4a8a",1,"grey","short",{glasses:true})}},
+  {id:"huber",room:"sued",x:.5,y:.26,npc:{name:"Herr Huber",role:"Bayern",look:LOOK("#2c5aa0",1,"brown","short",{glasses:true})}},
+  {id:"schmitz",room:"nord",x:.5,y:.26,npc:{name:"Frau Schmitz",role:"Nordrhein-Westfalen",look:LOOK("#d9822b",0,"brown","long")}},
+  {id:"tafel2",room:"archiv",x:.8,y:.55,type:"board"},
   {id:"tafel",room:"plenum",x:.84,y:.1,type:"board"},
-  {id:"roth",room:"archiv",wander:["archiv","foyer","bt"],npc:{name:"Abg. Roth",role:"Vermittlungsausschuss (Bundestag)",look:LOOK("#c0682b",1,"brown","curly")}},
-  {id:"albers",room:"laender",x:.5,y:.26,npc:{name:"Ministerin Albers",role:"Vermittlungsausschuss (Bundesrat)",look:LOOK("#2f8f8f",0,"grey","short",{glasses:true})}},
-  {id:"vapc",room:"va",x:.5,y:.12,type:"terminal"},
-  {id:"vadruck",room:"va",x:.15,y:.12,type:"printer"},
-  {id:"btfach",room:"bt",x:.15,y:.1,type:"mailbox"},
-  {id:"btstempel",room:"bt",x:.5,y:.12,type:"stampdesk"},
+  {id:"stempel",room:"ausschuss",x:.5,y:.12,type:"stampdesk"},
   {id:"praes",room:"plenum",x:.28,y:.17,npc:{name:"Der Bundesratspräsident",role:"leitet die Sitzung",look:LOOK("#3c4f8f",5,"black","short")}}],
  tasks:[
-  {id:"t1",name:"Abstimmung: Vermittlungsausschuss?",steps:[{st:"tafel",g:"count",d:{title:"Antrag: Vermittlungsausschuss anrufen",sub:"Zähle die Ja-Stimmen der Länder zusammen. Grün = Ja, rot = Nein, grau = Enthaltung.",
-    laender:[["Baden-Württemberg",6,"ja"],["Bayern",6,"ja"],["Berlin",4,"nein"],["Brandenburg",4,"enth"],["Bremen",3,"nein"],["Hamburg",3,"nein"],["Hessen",5,"ja"],["Mecklenburg-Vorp.",3,"enth"],
-      ["Niedersachsen",6,"ja"],["Nordrhein-Westfalen",6,"nein"],["Rheinland-Pfalz",4,"ja"],["Saarland",3,"nein"],["Sachsen",4,"ja"],["Sachsen-Anhalt",4,"enth"],["Schleswig-Holstein",4,"nein"],["Thüringen",4,"ja"]],
-    why:"35 von 69 – genau die nötige absolute Mehrheit (mindestens 35)! Der Bundesrat ruft den Vermittlungsausschuss an. Enthaltungen wirken im Bundesrat übrigens wie Nein-Stimmen."}}]},
-  {id:"t2",name:"Mitglieder des VA zusammenrufen",steps:[
-    {st:"roth",g:"talk",say:"Ich bin eines der <b>16 Mitglieder aus dem Bundestag</b> im Vermittlungsausschuss. Die Fraktionen besetzen die Plätze nach ihrer Stärke. Ich komme sofort!"},
-    {st:"albers",g:"talk",say:"Ich bin eines der <b>16 Mitglieder aus dem Bundesrat</b> – jedes Land schickt eins. Und das Besondere: Im Vermittlungsausschuss bin ich <b>nicht an Weisungen</b> meiner Landesregierung gebunden (Art. 77 II). So kann man freier verhandeln."}]},
-  {id:"t3",name:"Regeln des Vermittlungsausschusses",steps:[{st:"vapc",g:"sort",d:{title:"Was gilt im Vermittlungsausschuss?",sub:"Stimmt das?",bins:["✔ Stimmt","✘ Stimmt nicht"],
-    items:[["Er hat 16 Mitglieder aus dem Bundestag und 16 aus dem Bundesrat.",0],["Er kann das Gesetz selbst endgültig beschließen.",1,"Nein – er macht nur einen Einigungsvorschlag. Entscheiden müssen Bundestag und Bundesrat."],["Er tagt vertraulich, nicht öffentlich.",0,"Stimmt – so lassen sich Kompromisse leichter finden."],
-      ["Er darf ganz neue Themen ins Gesetz schreiben, die nie beraten wurden.",1,"Nein – er muss im Rahmen des bisherigen Gesetzgebungsverfahrens bleiben (so das Bundesverfassungsgericht)."],["Er versucht, einen Kompromiss zwischen Bundestag und Bundesrat zu finden.",0]]}}]},
-  {id:"t4",name:"Einigungsvorschlag übermitteln",ordered:true,steps:[
-    {st:"vadruck",g:"transfer",d:{mode:"down",title:"Einigungsvorschlag drucken",sub:"Kompromiss: Ersatzteile 7 Jahre, aber Ausnahmen für kleine Firmen.",from:"Ausschuss",to:"Mappe",file:"🤝"}},
-    {st:"btfach",g:"transfer",d:{mode:"up",title:"An den Bundestag übermitteln",from:"Mappe",to:"Bundestag",file:"🤝"}}]},
-  {id:"t5",name:"Bundestag bestätigt Änderung",needs:["t4"],steps:[{st:"btstempel",g:"stamp",say:"",d:{title:"Bundestag stimmt zu",sub:"Weil der Vermittlungsausschuss eine Änderung vorschlägt, muss der Bundestag erneut beschließen (Art. 77 II). Er nimmt den Kompromiss an!",doc:"Einigungsvorschlag",mark:"ANGENOMMEN",n:3}}]},
-  {id:"t6",name:"Entscheidung im Bundesrat",needs:["t1","t2","t3","t5"],steps:[{st:"praes",g:"quiz",say:"Mit dem Kompromiss können die Länder leben. Der Bundesrat legt <b>keinen Einspruch</b> ein.",
-    d:{q:"Was bedeutet das für das Gesetz?",a:["Das Gesetz ist gescheitert","Das Gesetz ist zustande gekommen (Art. 78)","Der Bundestag muss den Einspruch zurückweisen","Das Volk muss abstimmen"],ok:1,
-     wrong:{0:"Im Gegenteil – ohne Einspruch kann das Gesetz nicht mehr aufgehalten werden.",2:"Es gibt keinen Einspruch – also gibt es auch nichts zurückzuweisen."},
-     why:"Richtig! Ohne Einspruch ist das Einspruchsgesetz zustande gekommen (Art. 78). Jetzt fehlen nur noch die Unterschriften."}}]}]},
-/* ------------------------------------------------ 6 */
-{title:"Unterschriften & Verkündung",sub:"Gegenzeichnung, Ausfertigung, Bundesgesetzblatt",art:"Art. 58, 82 GG",
+  {id:"t1",name:"Besucherausweis scannen",steps:[{st:"scan",g:"swipe"}]},
+  {id:"t2",name:"Frist prüfen",steps:[{st:"brenner",g:"quiz",say:"Bei uns in der Rechtsabteilung achten wir auf die Fristen. Weißt du Bescheid?",
+    d:{q:"Wie lange hat der Bundesrat nach dem Vermittlungsverfahren Zeit, Einspruch einzulegen?",a:["2 Wochen","6 Wochen","3 Monate","Unbegrenzt"],ok:0,
+     why:"Richtig – 2 Wochen (Art. 77 III). Lässt der Bundesrat die Frist verstreichen, ist das Gesetz zustande gekommen (Art. 78)."}}]},
+  {id:"t3",name:"Länder anhören",steps:[
+    {st:"huber",g:"talk",say:"Der Kompromiss reicht Bayern nicht. Wir beantragen <b>Einspruch</b>! Aber mir ist klar: Der Bundestag kann uns überstimmen."},
+    {st:"schmitz",g:"talk",say:"Nordrhein-Westfalen stimmt gegen den Einspruch. Der Kompromiss ist gut – wir wollen, dass das Gesetz endlich kommt."}]},
+  {id:"t4",name:"Folgen eines Einspruchs",steps:[{st:"tafel2",g:"wires",d:{title:"Was folgt daraus?",sub:"Verbinde die Entscheidung des Bundesrats mit der Folge.",
+    left:["Kein Einspruch","Einspruch mit mind. 35 Stimmen","Einspruch mit mind. 46 Stimmen (2/3)"],
+    right:["Gesetz ist zustande gekommen (Art. 78)","Bundestag braucht die Mehrheit seiner Mitglieder (316)","Bundestag braucht 2/3 der Abstimmenden, mind. 316"],
+    why:"Art. 77 IV GG – je stärker der Einspruch, desto höher die Hürde für den Bundestag."}}]},
+  {id:"t5",name:"Abstimmung: Einspruch einlegen?",needs:["t2","t3"],steps:[{st:"tafel",g:"count",d:{title:"Antrag: Einspruch gegen das Gesetz",sub:"Zähle die Ja-Stimmen der Länder zusammen. Grün = Ja, rot = Nein, grau = Enthaltung.",
+    laender:[["Baden-Württemberg",6,"ja"],["Bayern",6,"ja"],["Berlin",4,"nein"],["Brandenburg",4,"ja"],["Bremen",3,"nein"],["Hamburg",3,"nein"],["Hessen",5,"ja"],["Mecklenburg-Vorp.",3,"ja"],
+      ["Niedersachsen",6,"nein"],["Nordrhein-Westfalen",6,"nein"],["Rheinland-Pfalz",4,"enth"],["Saarland",3,"ja"],["Sachsen",4,"ja"],["Sachsen-Anhalt",4,"ja"],["Schleswig-Holstein",4,"nein"],["Thüringen",4,"ja"]],
+    why:"39 von 69 – mehr als 35: Der Bundesrat legt Einspruch ein! Aber es sind weniger als zwei Drittel (46). Dem Bundestag reicht also die Mehrheit seiner Mitglieder."}}]},
+  {id:"t6",name:"Einspruch beschließen",needs:["t4","t5"],ordered:true,steps:[
+    {st:"stempel",g:"stamp",d:{title:"Einspruch beschließen",sub:"Stemple den Beschluss des Bundesrats ab!",doc:"Beschluss: Einspruch",mark:"EINSPRUCH",n:3}},
+    {st:"praes",g:"quiz",say:"Der Bundesrat hat <b>Einspruch</b> eingelegt.",
+     d:{q:"Was passiert jetzt mit dem Gesetz?",a:["Es geht zurück an den Bundestag – er kann den Einspruch zurückweisen","Es ist endgültig gescheitert","Der Vermittlungsausschuss tagt automatisch noch einmal","Der Bundespräsident entscheidet"],ok:0,
+      wrong:{1:"Nein – ein Einspruch ist kein endgültiges Nein. Der Bundestag hat das letzte Wort.",2:"Nein, das Vermittlungsverfahren ist abgeschlossen.",3:"Der Bundespräsident entscheidet nicht über Einsprüche."},
+      why:"Richtig (Art. 77 IV) – im Schaubild der Pfeil „Einspruch“ zum Bundestag."}}]}]},
+/* ------------------------------------------------ 7 */
+{id:"7",num:"7",short:"Überstimmen",path:"Weg A: Einspruchsgesetz",title:"Bundestag überstimmt den Einspruch",sub:"Weg A: Zurückweisung des Einspruchs",art:"Art. 77 IV, 78 GG",after:["6a"],next:"8",
+ intro:"Der Bundesrat hat Einspruch eingelegt – mit 39 Stimmen. Jetzt hat der Bundestag das letzte Wort: Er kann den Einspruch zurückweisen. Aber dafür braucht er diesmal die Mehrheit seiner Mitglieder – mindestens 316 Ja-Stimmen. Jede Stimme zählt!",
+ recap:["Der Bundestag kann einen Einspruch <b>zurückweisen</b> (Art. 77 IV).","Bei einem Einspruch mit absoluter Mehrheit braucht er die <b>Mehrheit seiner Mitglieder</b> (316 von 630). Wer fehlt, zählt praktisch wie Nein.","Bei einem Einspruch mit <b>2/3</b> braucht er <b>2/3 der Abstimmenden, mindestens 316</b>.","Schafft er das, ist das Gesetz <b>zustande gekommen</b> (Art. 78). Schafft er es nicht, ist es <b>gescheitert</b>."],
+ rooms:[
+  {id:"fraka",name:"Fraktionssaal A",c:0,r:0,floor:"#5a6f99",pat:"carpet",deco:["desks"]},
+  {id:"plenum",name:"Plenarsaal des Bundestags",c:1,r:0,floor:"#4b6fa8",pat:"carpet",deco:["plenum"],w:540,h:380},
+  {id:"frakb",name:"Fraktionssaal B",c:2,r:0,floor:"#8a5a5a",pat:"carpet",deco:["sofas"]},
+  {id:"cafe",name:"Cafeteria",c:0,r:1,floor:"#c7ae78",pat:"tile",deco:["round"]},
+  {id:"halle",name:"Eingangshalle",c:1,r:1,floor:"#bdb6a8",pat:"marble",deco:["rug","plants"]},
+  {id:"bueros",name:"Abgeordnetenbüros",c:2,r:1,floor:"#6a7c88",pat:"carpet",deco:["desks"]}],
+ links:[["fraka","plenum"],["plenum","frakb"],["plenum","halle"],["cafe","halle"],["halle","bueros"],["fraka","cafe"],["frakb","bueros"]],
+ spawn:"halle",
+ st:[
+  {id:"tafel",room:"fraka",x:.5,y:.1,type:"board"},
+  {id:"tafel2",room:"frakb",x:.5,y:.1,type:"board"},
+  {id:"fakten",room:"halle",x:.8,y:.1,type:"terminal"},
+  {id:"krueger",room:"cafe",x:.5,y:.22,npc:{name:"Abg. Krüger",role:"wollte eigentlich zum Zahnarzt",look:LOOK("#7d8a2e",0,"blond","short")}},
+  {id:"demir",room:"bueros",wander:["bueros","halle","cafe"],npc:{name:"Abg. Demir",role:"Parlamentarische Geschäftsführerin",look:LOOK("#2b8fbf",2,"black","short",{glasses:true})}},
+  {id:"lange",room:"bueros",x:.5,y:.3,npc:{name:"Abg. Lange",role:"noch unentschlossen",look:LOOK("#b0558f",4,"brown","bun")}},
+  {id:"glocke",room:"plenum",x:.5,y:.14,type:"vote"}],
+ tasks:[
+  {id:"t1",name:"Mehrheiten verstehen",steps:[{st:"tafel",g:"wires",d:{title:"Welche Mehrheit wofür?",sub:"Verbinde die Abstimmung mit der nötigen Mehrheit (630 Abgeordnete).",
+    left:["Normales Gesetz","Grundgesetzänderung","Wahl des Bundeskanzlers","Zurückweisen eines 2/3-Einspruchs"],
+    right:["Mehrheit der abgegebenen Stimmen","2/3 der Mitglieder (420)","Mehrheit der Mitglieder (316)","2/3 der Abstimmenden, mind. 316"],why:"Art. 42 II, 79 II, 63 II und 77 IV GG. Für unseren Einspruch (39 Stimmen, also unter 2/3) gilt heute – wie bei der Kanzlerwahl – die Mehrheit der Mitglieder: mindestens 316 Ja."}}]},
+  {id:"t2",name:"Alle Abgeordneten ins Plenum holen",steps:[
+    {st:"krueger",g:"talk",say:"Was, heute ist die Abstimmung? Ich wollte zum Zahnarzt … Na gut: Wenn die <b>Mehrheit aller Mitglieder</b> nötig ist, zählt jede fehlende Stimme wie ein Nein. Ich komme!"},
+    {st:"demir",g:"quiz",say:"Ich organisiere für meine Fraktion die Abstimmungen. Weißt du, warum heute alle da sein müssen?",d:{q:"Warum ist es diesmal so wichtig, dass alle Abgeordneten kommen?",a:["Es zählt die Mehrheit aller Mitglieder (316) – wer fehlt, hilft dem Einspruch","Weil Enthaltungen heute verboten sind","Weil die Abstimmung geheim ist","Ist es gar nicht – mehr Ja als Nein reicht"],ok:0,
+      wrong:{1:"Enthaltungen sind erlaubt – aber sie helfen nicht, die 316 zu erreichen.",2:"Mit Geheimhaltung hat das nichts zu tun.",3:"Das gilt für normale Gesetzesbeschlüsse, nicht für das Zurückweisen eines Einspruchs (Art. 77 IV)."},
+      why:"Genau! Es kommt nicht auf das Verhältnis von Ja zu Nein an, sondern auf mindestens 316 Ja-Stimmen."}},
+    {st:"lange",g:"quiz",say:"Meine Fraktion will, dass ich gegen den Bundesrat stimme. Aber ich habe Bedenken …",d:{q:"Muss Abg. Lange so abstimmen, wie die Fraktion es will?",a:["Ja, das schreibt das Grundgesetz vor","Nein – Abgeordnete sind nur ihrem Gewissen unterworfen","Ja, sonst verliert sie sofort ihr Mandat","Nur, wenn der Bundespräsident es anordnet"],ok:1,
+      wrong:{0:"Nein, im Grundgesetz steht das Gegenteil (Art. 38 I).",2:"Das Mandat kann man deswegen nicht verlieren.",3:"Der Bundespräsident hat Abgeordneten nichts anzuordnen."},
+      why:"Richtig (Art. 38 I). Ich habe nachgedacht – der Kompromiss überzeugt mich. Ich stimme zu!"}}]},
+  {id:"t3",name:"Probeabstimmung auszählen",steps:[{st:"tafel2",g:"count",d:{title:"Probeabstimmung in der Fraktion",sub:"Zähle die Ja-Stimmen (grün) und tippe die Zahl ein.",cards:{ja:19,nein:2,enth:1},
+    why:"19 Ja – fast die ganze Fraktion ist dabei."}}]},
+  {id:"t4",name:"Abstimmung: Einspruch zurückweisen",needs:["t1","t2","t3"],steps:[{st:"glocke",g:"vote",d:{ja:341,nein:254,enth:12,title:"Abstimmung: Einspruch zurückweisen",sub:"Nötig: die Mehrheit der Mitglieder – mindestens 316 Ja-Stimmen (Art. 77 IV). Gib deine Stimme ab!",res:"EINSPRUCH ZURÜCKGEWIESEN!",
+    why:"341 Ja-Stimmen – mehr als die nötigen 316. Der Einspruch ist zurückgewiesen, das Gesetz ist zustande gekommen (Art. 78)!"}}]},
+  {id:"t5",name:"Zustande gekommen oder gescheitert?",needs:["t4"],steps:[{st:"fakten",g:"sort",d:{title:"Art. 78: Zustande gekommen oder gescheitert?",sub:"Für die Pressemitteilung: Ordne alle Fälle aus dem Schaubild zu.",bins:["✅ Zustande gekommen","❌ Gescheitert"],
+    items:[["Der Bundesrat legt gegen ein Einspruchsgesetz keinen Einspruch ein.",0],["Der Bundestag weist den Einspruch mit der nötigen Mehrheit zurück.",0,"So wie heute!"],["Der Bundesrat stimmt einem Zustimmungsgesetz zu.",0],
+      ["Der Bundesrat verweigert einem Zustimmungsgesetz die Zustimmung.",1,"Richtig – dagegen kann der Bundestag nichts tun."],["Der Bundestag verfehlt beim Zurückweisen eines Einspruchs die nötige Mehrheit.",1],["Bei einem Einspruchsgesetz ruft der Bundesrat den Vermittlungsausschuss nicht an.",0,"Dann kann er keinen Einspruch mehr einlegen – das Gesetz ist zustande gekommen."]]}}]}]},
+/* ------------------------------------------------ 6b */
+{id:"6b",num:"6b",short:"Zustimmung",path:"Weg B: Zustimmungsgesetz",title:"Bundesrat – Zustimmung?",sub:"Weg B: Zustimmungsgesetz (Gedankenspiel)",art:"Art. 77 IIa, 104a IV GG",after:["5"],next:"8",
+ intro:"Gedankenspiel: Was wäre, wenn der Bundestag ins Gesetz geschrieben hätte, dass die Länder jedem Bürger einen „Reparaturbonus“ von 50 € auszahlen müssen? Dann wäre es ein Zustimmungsgesetz (Art. 104a IV) – und der Bundesrat müsste ausdrücklich zustimmen.",
+ recap:["Bei einem <b>Zustimmungsgesetz</b> muss der Bundesrat in angemessener Frist über die Zustimmung beschließen (Art. 77 IIa).","Nötig ist ein ausdrückliches <b>Ja mit mindestens 35 Stimmen</b>. Schweigen oder Enthaltung reichen nicht.","Ohne Zustimmung ist das Gesetz <b>gescheitert</b> – der Bundestag kann das nicht überstimmen. Der Bundesrat hat hier ein echtes <b>Veto</b>.","Mit Zustimmung ist das Gesetz <b>zustande gekommen</b> (Art. 78) und geht an die Bundesregierung."],
+ rooms:[
+  {id:"west",name:"Länderbüro West",c:0,r:0,floor:"#5d7d68",pat:"carpet",deco:["desks"]},
+  {id:"plenum",name:"Plenarsaal des Bundesrats",c:1,r:0,floor:"#b49f78",pat:"wood",deco:["plenum"],w:540,h:380},
+  {id:"finanz",name:"Finanzausschuss",c:2,r:0,floor:"#7b5a48",pat:"carpet",deco:["oval"]},
+  {id:"presse",name:"Pressestelle",c:0,r:1,floor:"#8a909a",pat:"tile",deco:["sofas"]},
+  {id:"foyer",name:"Foyer",c:1,r:1,floor:"#bdb6a8",pat:"marble",deco:["rug","plants"]},
+  {id:"ost",name:"Länderbüro Ost",c:2,r:1,floor:"#65699a",pat:"carpet",deco:["desks"]}],
+ links:[["west","plenum"],["plenum","finanz"],["plenum","foyer"],["presse","foyer"],["foyer","ost"],["west","presse"],["finanz","ost"]],
+ spawn:"foyer",
+ st:[
+  {id:"scan",room:"foyer",x:.8,y:.1,type:"scanner"},
+  {id:"ott",room:"finanz",x:.18,y:.24,npc:{name:"Ministerin Ott",role:"Finanzministerin eines Landes",look:LOOK("#9a3f6a",0,"blond","bun",{glasses:true})}},
+  {id:"fakten",room:"presse",x:.5,y:.1,type:"terminal"},
+  {id:"schmitz",room:"west",x:.5,y:.26,npc:{name:"Frau Schmitz",role:"Nordrhein-Westfalen",look:LOOK("#d9822b",0,"brown","long")}},
+  {id:"wolf",room:"ost",x:.5,y:.26,npc:{name:"Frau Wolf",role:"Sachsen",look:LOOK("#3a9a55",0,"blond","long")}},
+  {id:"huber",room:"presse",wander:["presse","foyer","plenum"],npc:{name:"Herr Huber",role:"Bayern",look:LOOK("#2c5aa0",1,"brown","short",{glasses:true})}},
+  {id:"tafel",room:"plenum",x:.84,y:.1,type:"board"},
+  {id:"praes",room:"plenum",x:.28,y:.17,npc:{name:"Die Bundesratspräsidentin",role:"leitet die Sitzung",look:LOOK("#8e2b3a",4,"grey","bun")}}],
+ tasks:[
+  {id:"t1",name:"Besucherausweis scannen",steps:[{st:"scan",g:"swipe"}]},
+  {id:"t2",name:"Warum ein Zustimmungsgesetz?",steps:[{st:"ott",g:"quiz",say:"Ein Reparaturbonus? Den sollen wir Länder bezahlen? Dann reden wir aber mit!",
+    d:{q:"Warum braucht das Gesetz mit Reparaturbonus die Zustimmung des Bundesrats?",a:["Weil die Länder Geldleistungen an Bürger zahlen müssen","Weil es ein besonders wichtiges Gesetz ist","Weil der Bundesrat es sich so wünscht","Weil Bußgelder darin stehen"],ok:0,
+     wrong:{1:"Wichtig oder nicht spielt keine Rolle – nur was das Grundgesetz sagt.",2:"Der Bundesrat kann sich das nicht aussuchen.",3:"Bußgelder machen ein Gesetz nicht zustimmungspflichtig."},
+     why:"Richtig (Art. 104a IV): Müssen die Länder Geldleistungen an Dritte erbringen, braucht das Gesetz ihre Zustimmung."}}]},
+  {id:"t3",name:"Fakten-Check: Zustimmungsgesetz",steps:[{st:"fakten",g:"sort",d:{title:"Fakten-Check",sub:"Die Pressestelle braucht korrekte Infos. Stimmt das?",bins:["✔ Stimmt","✘ Stimmt nicht"],
+    items:[["Der Bundesrat muss in angemessener Frist abstimmen.",0,"Stimmt (Art. 77 IIa)."],["Schweigt der Bundesrat, ist das Gesetz zustande gekommen.",1,"Nein – ohne ausdrückliches Ja kommt ein Zustimmungsgesetz nicht zustande."],
+      ["Nötig sind mindestens 35 Ja-Stimmen.",0],["Der Bundestag kann ein Nein des Bundesrats überstimmen.",1,"Nein – beim Zustimmungsgesetz hat der Bundesrat ein echtes Veto."],["Auch Bundestag und Bundesregierung können den Vermittlungsausschuss anrufen.",0,"Stimmt (Art. 77 II S. 4)."]]}}]},
+  {id:"t4",name:"Länder überzeugen",steps:[
+    {st:"schmitz",g:"talk",say:"Nordrhein-Westfalen ist dabei. Der Bund beteiligt sich an den Kosten – das ist fair."},
+    {st:"wolf",g:"talk",say:"Sachsen findet den Bonus zu teuer. Wir enthalten uns – und das wirkt im Bundesrat wie ein <b>Nein</b>."},
+    {st:"huber",g:"talk",say:"Bayern stimmt nicht zu. Aber vielleicht reicht es ja auch ohne uns …"}]},
+  {id:"t5",name:"Abstimmung: Zustimmung?",needs:["t2","t3","t4"],steps:[{st:"tafel",g:"count",d:{title:"Abstimmung über die Zustimmung",sub:"Zähle die Ja-Stimmen der Länder zusammen. Grün = Ja, rot = Nein, grau = Enthaltung.",
+    laender:[["Baden-Württemberg",6,"nein"],["Bayern",6,"enth"],["Berlin",4,"ja"],["Brandenburg",4,"ja"],["Bremen",3,"ja"],["Hamburg",3,"ja"],["Hessen",5,"nein"],["Mecklenburg-Vorp.",3,"ja"],
+      ["Niedersachsen",6,"ja"],["Nordrhein-Westfalen",6,"ja"],["Rheinland-Pfalz",4,"ja"],["Saarland",3,"enth"],["Sachsen",4,"enth"],["Sachsen-Anhalt",4,"nein"],["Schleswig-Holstein",4,"ja"],["Thüringen",4,"ja"]],
+    why:"41 von 69 – mehr als die nötigen 35. Der Bundesrat stimmt zu!"}}]},
+  {id:"t6",name:"Ergebnis verkünden",needs:["t5"],steps:[{st:"praes",g:"quiz",say:"Der Bundesrat hat mit 41 Stimmen <b>zugestimmt</b>.",
+    d:{q:"Was bedeutet das für das Gesetz?",a:["Es ist zustande gekommen und geht an die Bundesregierung","Der Bundestag muss noch einmal abstimmen","Das Gesetz ist gescheitert","Jetzt muss das Volk abstimmen"],ok:0,
+     wrong:{1:"Nein – der Bundestag hat schon beschlossen.",2:"Im Gegenteil – 41 Stimmen reichen!",3:"Volksabstimmungen über Bundesgesetze sieht das Grundgesetz nicht vor."},
+     why:"Richtig (Art. 78)! Im Schaubild der Pfeil „Zustimmung“ zur Bundesregierung. Weiter geht es mit Level 8."}}]}]},
+/* ------------------------------------------------ 8 */
+{id:"8",num:"8",short:"Verkündung",title:"Bundesregierung, Bundespräsident & Verkündung",sub:"Gegenzeichnung, Ausfertigung, Bundesgesetzblatt",art:"Art. 58, 82 GG",after:["7","6b"],
  intro:"Das Gesetz ist zustande gekommen – aber noch nicht in Kraft! Sammle die Unterschriften von Ministerin, Kanzlerin und Bundespräsident und sorge für die Verkündung im Bundesgesetzblatt.",
  recap:["Das Gesetz wird vom zuständigen <b>Fachminister</b> und vom <b>Bundeskanzler</b> gegengezeichnet (Art. 58).","Der <b>Bundespräsident</b> prüft, ob es verfassungsgemäß zustande gekommen ist, und <b>fertigt es aus</b> – er unterschreibt (Art. 82 I).","Dann wird es im <b>Bundesgesetzblatt</b> verkündet – seit 2023 elektronisch.","Steht kein Datum im Gesetz, tritt es am <b>14. Tag nach der Verkündung</b> in Kraft (Art. 82 II). 🎉"],
  rooms:[
@@ -527,9 +671,10 @@ const LEVELS=[
     why:"Genau (Art. 82 II). Meistens steht aber ein Datum im Gesetz – oft mit etwas Vorlauf, damit sich alle darauf einstellen können."}}]},
   {id:"t6",name:"Verkündung im Bundesgesetzblatt",needs:["t4"],steps:[{st:"bgbl",g:"transfer",d:{mode:"up",title:"Im Bundesgesetzblatt verkünden",sub:"Seit 2023 erscheint das Bundesgesetzblatt elektronisch.",from:"Ausfertigung",to:"Bundesgesetzblatt",file:"📜"}}]}]}
 ];
+const LV=id=>LEVELS.findIndex(L=>L.id===id);
 
 /* ---------- Speichern ---------- */
-const KEY="missiongesetz_v1";
+const KEY="missiongesetz_v2"; // v2: Level nach dem Schaubild (IDs statt Indizes)
 let save={done:[],color:"#e8433a",name:"Du",all:false};
 try{const s=JSON.parse(localStorage.getItem(KEY)||"null");if(s&&typeof s==="object")save={...save,...s};}catch(e){}
 function persist(){try{localStorage.setItem(KEY,JSON.stringify(save));}catch(e){}}
@@ -1090,7 +1235,7 @@ function gOrder(d,done){
   const seq=h("div",{class:"seq"}),pool=h("div",{class:"pool"}),fb=h("div",{class:"feedback hidden"});let n=0;
   shuffle(d.items.map((t,i)=>({t,i}))).forEach(o=>{const b=h("button",{class:"btn",style:"text-align:left",onclick:()=>{
     if(o.i===n){sfx.ok();b.remove();seq.append(h("div",{},h("b",{},(n+1)+"."),o.t));n++;fb.className="feedback hidden";
-      if(n===d.items.length){fb.className="feedback good";fb.innerHTML="✔ Perfekt erklärt! Das Plenum überweist den Entwurf an den Ausschuss.";p.append(h("div",{class:"row"},h("button",{class:"btn go",onclick:done},"Weiter ▶")));}}
+      if(n===d.items.length){fb.className="feedback good";fb.innerHTML="✔ "+(d.why||"Perfekt – richtige Reihenfolge!");p.append(h("div",{class:"row"},h("button",{class:"btn go",onclick:done},"Weiter ▶")));}}
     else{sfx.bad();b.classList.remove("bad");void b.offsetWidth;b.classList.add("bad");fb.className="feedback bad";fb.innerHTML="✘ Das kommt noch nicht dran. Was passiert als Nächstes?";}}},o.t);pool.append(b);});
   p.append(seq,pool,fb);openOv(p);
 }
@@ -1184,7 +1329,7 @@ function gCount(d,done){
 
 /* Abstimmung im Plenum */
 function gVote(d,done){
-  const p=panel("Schlussabstimmung – 3. Lesung",`Abstimmung über das <b>${LAW}</b>. Gib deine Stimme ab!`);
+  const p=panel(d.title||"Schlussabstimmung – 3. Lesung",d.sub||`Abstimmung über das <b>${LAW}</b>. Gib deine Stimme ab!`);
   const people=[{n:save.name||"Du",look:LOOK(save.color,0,"brown","short",{tie:"#1d2430"}),me:true},
     ...G.L.st.filter(s=>s.npc).map(s=>({n:s.npc.name,look:s.npc.look})),
     {n:"Abg. Jansen",look:LOOK("#6a4c93",1,"black","short")},{n:"Abg. Weiß",look:LOOK("#e07a3f",0,"grey","bun")},{n:"Abg. Öztürk",look:LOOK("#3aa0a0",2,"black","curly")},
@@ -1199,8 +1344,8 @@ function gVote(d,done){
     const all=[my,...people.slice(1).map((_,i)=>votes[i%votes.length])];
     all.forEach((v,i)=>setTimeout(()=>{const vb=tiles[i].vb;vb.className="vb "+v;vb.textContent=v==="ja"?"JA":v==="nein"?"NEIN":"ENTH.";void vb.offsetWidth;vb.classList.add("show");beep(300+i*40,.06);},400+i*260));
     setTimeout(()=>{sfx.win();
-      res.innerHTML=`<div style="font-size:15px;color:#cfd6e2;font-weight:700">Ergebnis im ganzen Bundestag:</div>✔ ${d.ja} Ja · ✘ ${d.nein} Nein · ${d.enth} Enthaltungen<div style="color:var(--green);margin-top:6px;font-size:26px">ANGENOMMEN!</div>`;
-      res.append(h("div",{class:"feedback good",style:"text-align:left;font-size:14.5px;font-weight:400"},"Mehr Ja- als Nein-Stimmen: Die einfache Mehrheit der abgegebenen Stimmen ist erreicht (Art. 42 II). Der Bundestagspräsident leitet das Gesetz jetzt an den Bundesrat weiter."),
+      res.innerHTML=`<div style="font-size:15px;color:#cfd6e2;font-weight:700">Ergebnis im ganzen Bundestag:</div>✔ ${d.ja} Ja · ✘ ${d.nein} Nein · ${d.enth} Enthaltungen<div style="color:var(--green);margin-top:6px;font-size:26px">${d.res||"ANGENOMMEN!"}</div>`;
+      res.append(h("div",{class:"feedback good",style:"text-align:left;font-size:14.5px;font-weight:400"},d.why||"Mehr Ja- als Nein-Stimmen: Die einfache Mehrheit der abgegebenen Stimmen ist erreicht (Art. 42 II). Der Bundestagspräsident leitet das Gesetz jetzt an den Bundesrat weiter."),
         h("div",{class:"row"},h("button",{class:"btn go",onclick:done},"Weiter ▶")));
       p.scrollTop=p.scrollHeight;},600+all.length*260);}
 }
@@ -1210,8 +1355,10 @@ function gVote(d,done){
    ===================================================================== */
 function showScr(...nodes){const s=$("scr"),i=$("scrIn");i.innerHTML="";i.append(...nodes);s.classList.remove("hidden");s.scrollTop=0;$("hud").classList.add("hidden");}
 function hideScr(){$("scr").classList.add("hidden");}
-function unlocked(i){return save.all||i===0||save.done.includes(i-1)||save.done.includes(i);}
-function track(cur){return h("div",{class:"track"},STEPS.map((s,i)=>h("div",{class:save.done.includes(i)&&i!==cur?"d":i===cur?"c":""},h("i"),s)));}
+function unlocked(i){const L=LEVELS[i];const req=L.after||(i?[LEVELS[i-1].id]:[]);
+  return save.all||save.done.includes(L.id)||!req.length||req.some(id=>save.done.includes(id));}
+function track(cur){return h("div",{class:"track"},LEVELS.map((L,i)=>h("div",{class:save.done.includes(L.id)&&i!==cur?"d":i===cur?"c":""},h("i"),L.num+" "+L.short)));}
+const LCOUNT="8";
 
 function showMenu(){
   G=null;W=null;STATIC=null;closeOv();toggleMap(false);
@@ -1222,16 +1369,19 @@ function showMenu(){
   const name=h("input",{class:"nameIn",maxlength:"14",value:save.name||"",placeholder:"Dein Name","aria-label":"Name"});
   name.addEventListener("input",()=>{save.name=name.value.trim()||"Du";persist();});
   name.addEventListener("keydown",e=>e.stopPropagation());
-  const lv=h("div",{class:"levels"},LEVELS.map((L,i)=>{const ok=unlocked(i),dn=save.done.includes(i);
-    return h("button",{class:"lv"+(dn?" done":"")+(ok?"":" lock"),onclick:()=>{if(!ok){toast("🔒 Schaffe zuerst das vorherige Level!");return;}sfx.click();hideScr();startLevel(i);}},
-      h("div",{class:"n"},dn?"✓":String(i+1)),h("div",{},h("b",{},L.title),h("small",{},L.sub+" · "+L.art)),h("span",{class:"chk"},ok?"▶":"🔒"));}));
+  const lv=h("div",{class:"levels"},LEVELS.map((L,i)=>{const ok=unlocked(i),dn=save.done.includes(L.id);
+    const btn=h("button",{class:"lv"+(dn?" done":"")+(ok?"":" lock")+(L.path?" branch":""),onclick:()=>{if(!ok){toast("🔒 Schaffe zuerst das vorherige Level!");return;}sfx.click();hideScr();startLevel(i);}},
+      h("div",{class:"n"},dn?"✓":L.num),h("div",{},h("b",{},L.title),h("small",{},L.sub+" · "+L.art)),h("span",{class:"chk"},ok?"▶":"🔒"));
+    if(L.id==="6a")return [h("div",{class:"fork"},"⑂ Weiche nach Level 5: Weg A Einspruchsgesetz (6a → 7) oder Weg B Zustimmungsgesetz (6b) – beide führen zu Level 8"),btn];
+    if(L.id==="8")return [h("div",{class:"fork"},"⑃ Die Wege treffen sich wieder: Das Gesetz ist zustande gekommen (Art. 78)"),btn];
+    return btn;}).flat());
   showScr(
     h("div",{class:"logo"},"MISSION ",h("span",{},"GESETZ")),
     h("button",{class:"lawmini",onclick:()=>showLaw(showMenu,"◀ Zurück zum Menü")},h("span",{class:"ic"},"📜"),
       h("div",{},h("b",{},"Der Gesetzesvorschlag: "+LAW),h("span",{},LAWDOC.short+" "),h("span",{style:"color:#2f6fd6;font-weight:700"},"Ansehen ›"))),
-    h("p",{class:"tag"},`Lauf durch Ministerium, Bundesrat und Bundestag, erledige Aufgaben, sammle Unterschriften – und bring das ${LAW} ins Bundesgesetzblatt!`),
+    h("p",{class:"tag"},`Lauf durch Bundestag, Bundesrat und Vermittlungsausschuss, erledige Aufgaben, sammle Mehrheiten – und bring das ${LAW} ins Bundesgesetzblatt!`),
     h("div",{class:"card2"},h("h3",{},"DEINE FIGUR"),h("div",{style:"display:flex;gap:14px;align-items:center;flex-wrap:wrap"},prev,h("div",{style:"flex:1;min-width:220px"},name,h("div",{style:"height:10px"}),colors))),
-    h("div",{class:"card2"},h("h3",{},"LEVEL – DIE SCHRITTE DER GESETZGEBUNG"),lv,
+    h("div",{class:"card2"},h("h3",{},"LEVEL – DIE SCHRITTE DER GESETZGEBUNG (NACH DEM SCHAUBILD ART. 76 FF. GG)"),lv,
       h("div",{class:"center"},!save.all?h("button",{class:"linkbtn",onclick:()=>{save.all=true;persist();showMenu();}},"Alle Level freischalten (für Lehrkräfte)"):null)),
     h("p",{class:"keys"},"Steuerung: WASD / Pfeiltasten · E oder Leertaste = Benutzen · M = Karte · Esc = Pause",h("br"),"Am Handy: auf den Bildschirm tippen und ziehen = laufen, ✋ = benutzen"),
     h("div",{class:"center"},h("a",{class:"linkbtn",href:"schema.html"},"📘 Zum Schema-Quiz „Der Weg des Gesetzes“"))
@@ -1249,7 +1399,7 @@ function lawMini(){return h("button",{class:"lawmini",onclick:()=>showLaw(()=>sh
   h("div",{},h("b",{},LAW),h("span",{},LAWDOC.short+" "),h("span",{style:"color:#2f6fd6;font-weight:700"},"Ganzen Vorschlag ansehen ›")));}
 function showLaw(next,label="Mission annehmen ▶"){
   const go=h("button",{class:"btn go",style:"min-width:240px;font-size:18px",onclick:()=>{sfx.click();next();}},label);
-  showScr(h("div",{class:"center lvlno"},G?"LEVEL "+(G.i+1)+" / "+LEVELS.length:"MISSION GESETZ"),lawDoc(),h("div",{class:"row",style:"margin-top:20px"},go));
+  showScr(h("div",{class:"center lvlno"},G?"LEVEL "+G.L.num+" / "+LCOUNT:"MISSION GESETZ"),lawDoc(),h("div",{class:"row",style:"margin-top:20px"},go));
   setTimeout(()=>go.focus({preventScroll:true}),50);
 }
 function showIntro(){
@@ -1258,7 +1408,7 @@ function showIntro(){
   const cvs=h("canvas",{id:"crewcv",width:1040,height:300});
   const go=h("button",{class:"btn go",style:"min-width:220px;font-size:18px",onclick:()=>{sfx.click();hideScr();$("hud").classList.remove("hidden");updateHUD();G.room=null;
     toast("🎯 Finde die <b>gelben</b> Stellen und Personen mit <b>!</b>",3500);}},"LOS GEHT'S ▶");
-  showScr(h("div",{class:"center lvlno"},"LEVEL "+(G.i+1)+" / "+LEVELS.length),h("div",{class:"bigtitle",style:"font-size:clamp(28px,7vw,52px)"},L.title),
+  showScr(h("div",{class:"center lvlno"},"LEVEL "+L.num+" / "+LCOUNT+(L.path?" · "+L.path:"")),h("div",{class:"bigtitle",style:"font-size:clamp(28px,7vw,52px)"},L.title),
     h("p",{class:"tag",style:"margin:0 auto"},L.sub+" · "+L.art),lawMini(),cvs,track(G.i),
     h("div",{class:"card2"},h("p",{style:"margin:0 0 10px;line-height:1.5;font-size:15.5px"},L.intro),
       h("b",{},"Deine Aufgaben:"),h("ul",{class:"recap"},L.tasks.map(t=>h("li",{},t.name+(t.needs?" 🔒":""))))),
@@ -1275,15 +1425,16 @@ function drawCrew(cvs,looks){const x=cvs.getContext("2d");x.clearRect(0,0,cvs.wi
 
 function levelWon(){
   sfx.win();
-  if(!save.done.includes(G.i))save.done.push(G.i);persist();
-  const L=G.L,last=G.i===LEVELS.length-1;
+  const L=G.L,last=!L.next,ni=last?-1:LV(L.next),ai=L.alt?LV(L.alt):-1;
+  if(!save.done.includes(L.id))save.done.push(L.id);persist();
   const cvs=h("canvas",{id:"crewcv",width:1040,height:300});
   showScr(h("div",{class:"bigtitle win"},last?"IN KRAFT!":"GESCHAFFT!"),
     h("p",{class:"tag",style:"margin:0 auto"},last?`Das ${LAW} ist verkündet. Du hast den ganzen Weg der Gesetzgebung geschafft! 🎉`:"Das Gesetz geht einen Schritt weiter."),
-    cvs,track(last?-1:G.i+1),
+    cvs,track(ni),
     h("div",{class:"card2"},h("h3",{},"WAS IST PASSIERT?"),h("ul",{class:"recap"},L.recap.map(r=>h("li",{html:r})))),
     h("div",{class:"row",style:"margin-top:16px"},
-      !last?h("button",{class:"btn go",style:"min-width:200px;font-size:17px",onclick:()=>{hideScr();startLevel(G.i+1);}},"Nächstes Level ▶"):null,
+      !last?h("button",{class:"btn go",style:"min-width:200px;font-size:17px",onclick:()=>{hideScr();startLevel(ni);}},"Weiter: Level "+LEVELS[ni].num+(L.alt?" (Einspruchsgesetz)":"")+" ▶"):null,
+      ai>=0?h("button",{class:"btn blue",onclick:()=>{hideScr();startLevel(ai);}},"Abzweig: Level "+LEVELS[ai].num+" (Zustimmungsgesetz) ▶"):null,
       h("button",{class:"btn",onclick:()=>{hideScr();startLevel(G.i);}},"↻ Nochmal"),
       h("button",{class:"btn",onclick:showMenu},"Menü")));
   drawCrew(cvs,[LOOK(save.color,0,"brown","short",{tie:"#1d2430"}),...L.st.filter(s=>s.npc).slice(0,6).map(s=>s.npc.look)]);
@@ -1303,7 +1454,23 @@ function showPause(){
   openOv(p);
 }
 
-window.__mg={LEVELS,startLevel,get G(){return G;},get W(){return W;},freeAt,buildWorld,setW:w=>{W=w;},completeStep,availSteps};
+/* ---------- Kein versehentliches Zoomen auf dem Handy ---------- */
+// iOS Safari ignoriert user-scalable=no – Pinch-Gesten und Doppeltipps darum selbst abfangen.
+["gesturestart","gesturechange","gestureend"].forEach(ev=>document.addEventListener(ev,e=>e.preventDefault(),{passive:false}));
+document.addEventListener("touchmove",e=>{if(e.touches.length>1)e.preventDefault();},{passive:false});
+let lastTouchEnd=0;
+document.addEventListener("touchend",e=>{const now=Date.now();
+  if(now-lastTouchEnd<350&&e.cancelable&&!e.target.closest("input,textarea")){e.preventDefault();e.target.click&&e.target.click();}
+  lastTouchEnd=now;},{passive:false});
+document.addEventListener("dblclick",e=>e.preventDefault(),{passive:false});
+// Falls doch gezoomt wurde: Zoom zurücksetzen (Viewport kurz neu setzen)
+function resetZoom(){const vv=window.visualViewport;if(!vv||vv.scale<=1.01)return;
+  const m=document.querySelector('meta[name=viewport]');const c=m.content;
+  m.content="width=device-width, initial-scale=1, minimum-scale=1, maximum-scale=1, viewport-fit=cover, user-scalable=no";
+  setTimeout(()=>{m.content=c;},300);}
+if(window.visualViewport)visualViewport.addEventListener("resize",()=>{clearTimeout(resetZoom.t);resetZoom.t=setTimeout(resetZoom,400);});
+
+window.__mg={LEVELS,LV,startLevel,get G(){return G;},get W(){return W;},freeAt,buildWorld,setW:w=>{W=w;},completeStep,availSteps};
 showMenu();
 </script>
 </body>
